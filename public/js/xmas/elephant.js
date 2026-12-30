@@ -7,7 +7,9 @@ import { DRAW_REVEAL } from '/shared/christmas.js';
 import { clamp, lerp, smooth, ramp, pulse, TAU, makeRng, noise1, glow, sparkle, GOLD } from './kit.js';
 import { confetti, firework } from './effects.js';
 
-const REEL0 = 4.3;           // names start flicking past
+const LID_UP = .35, LID_DOWN = 4.55; // the box is open in between, for the name tags
+const REEL0 = 5.0;           // names start flicking past
+const LOCK = DRAW_REVEAL - 1.1; // the reel has stopped on the winner
 const TAGS = ['#c8202b', '#13743a', '#1d4fa8', '#b8791a', '#7a2a8c'];
 
 function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
@@ -67,12 +69,19 @@ export class ElephantStage {
       if (trumpet > .8) { const nx = ele.x + s * 1.55, ny = floor + bounce + s * 2.75; for (let i = 0; i < 16; i++) { const r = makeRng(i * 7 + Math.floor(clock * 3 + i / 16) * 101), q = (clock * 3 + i / 16) % 1; sparkle(S, nx + q * r.range(1, 9), ny + q * r.range(-1, 6), r.range(.8, 2), r.chance(.5) ? GOLD : [1, .3, .3], 1 - q); } }
     }
     // the box
-    const bs = box.h / .92, shake = run ? ramp(t, 3.2, 10.8) : 0, sx = Math.sin(t * 41) * shake * .28, rot = Math.sin(t * 23) * shake * .045, hop = run && t > REEL0 ? Math.abs(Math.sin(t * lerp(5, 9, shake))) * shake * box.h * .09 : 0;
+    const bs = box.h / .92, shake = run ? ramp(t, LID_DOWN + .3, 10.8) : 0, sx = Math.sin(t * 41) * shake * .28, rot = Math.sin(t * 23) * shake * .045, hop = run && t > REEL0 ? Math.abs(Math.sin(t * lerp(5, 9, shake))) * shake * box.h * .09 : 0;
     glow(S, box.x, floor + .2, box.h * 1.9, [0, 0, 0], .6, { add: 0, rot: Math.PI / 2, sq: .16 });
     const open = reveal, by = floor + hop + bs * .12;
     if (open) { const k = clamp(1.25 - u * .02, .85, 1.25) * (1 - ramp(u, 30, 60) * .4); for (let i = 0; i < 9; i++) { const a = (i - 4) * .17 + Math.sin(clock * .4 + i) * .05, len = C.h * 1.5; S.dot(box.x + Math.sin(a) * len * .5, by + box.h * .8 + Math.cos(a) * len * .5, len, 1, .72, .28, .11 * k * (.7 + .3 * Math.sin(clock * 2 + i * 2)), { shape: 0, rot: -a, sq: .10 }); } glow(S, box.x, by + box.h * .95, box.h * 2.4, [1, .75, .32], .55 * k); }
     S.draw('giftbox', 0, box.x + sx, by, bs, { rot, light: box3 });
-    if (!open) {
+    const lift = run ? ramp(t, LID_UP, LID_UP + .6) * (1 - ramp(t, LID_DOWN, LID_DOWN + .32) ** 2) : 0;
+    if (lift > .01) {
+      // Lid held up and off to the back, light spilling out of the box.
+      glow(S, box.x, by + box.h * .98, box.h * 1.7, [1, .75, .32], .5 * lift);
+      S.draw('giftlid', 0, box.x + lift * box.h * .98, by + bs * .84 + lift * box.h * (.40 + .03 * Math.sin(t * 5)), bs, { rot: -lift * .62, light: box3 });
+    } else if (!open) {
+      const thud = run ? pulse(t, LID_DOWN + .3, LID_DOWN + .34, LID_DOWN + .4, LID_DOWN + .9) : 0;
+      if (thud > .02) for (let i = 0; i < 26; i++) { const r = makeRng(i * 5 + 3), a = (i / 26) * Math.PI, q = 1 - thud; sparkle(S, box.x + Math.cos(a) * box.h * (.6 + q * .8), by + box.h * .9 + Math.sin(a) * box.h * (.1 + q * .5), r.range(1, 2.6), GOLD, thud); }
       const pop = run ? shake * Math.max(0, noise1(t * 11, 5)) * box.h * .13 : 0;
       if (pop > .05 || shake > .1) glow(S, box.x + sx, by + box.h * .97, box.h * 1.5, [1, .75, .3], shake * .6, { rot: Math.PI / 2, sq: .28 });
       S.draw('giftlid', 0, box.x + sx, by + bs * .84 + pop, bs, { rot: rot * 1.8, light: box3 });
@@ -80,7 +89,7 @@ export class ElephantStage {
 
     if (run) {
       // sparkle vortex pulled into the box
-      for (let i = 0; i < 110; i++) { const r = makeRng(i * 71 + d.seed % 999), q = (t * r.range(.35, .7) + r.next()) % 1, a = r.next() * TAU + q * 7, R = (1 - q) * C.h * .85; sparkle(S, box.x + Math.cos(a) * R * 1.3, by + box.h * .95 + Math.abs(Math.sin(a)) * R * .7, r.range(.6, 1.9), r.chance(.6) ? GOLD : env.colors[i % 4], Math.sin(q * Math.PI) * ramp(t, 2.5, 5) * .9); }
+      for (let i = 0; i < 110; i++) { const r = makeRng(i * 71 + d.seed % 999), q = (t * r.range(.35, .7) + r.next()) % 1, a = r.next() * TAU + q * 7, R = (1 - q) * C.h * .85; sparkle(S, box.x + Math.cos(a) * R * 1.3, by + box.h * .95 + Math.abs(Math.sin(a)) * R * .7, r.range(.6, 1.9), r.chance(.6) ? GOLD : env.colors[i % 4], Math.sin(q * Math.PI) * ramp(t, 4.8, 6) * .9); }
     } else if (reveal) {
       const rects = W.rects;
       confetti(S, d.seed, u, box.x, by + box.h, 330, C.h * 2.1, C.y0 - 1);
@@ -99,7 +108,7 @@ export class ElephantStage {
       const X = P.W / 2, u1 = P.H / 100;
       if (reveal) this.banner(g, P, X, P.H * .255, d, u, env);
       else if (run && t > REEL0) this.reel(g, P, X, P.H * .215, d, t);
-      else if (run) { const a = ramp(t, .3, .9) * (1 - ramp(t, REEL0 - .5, REEL0)); this.title(g, X, P.H * .27, 'Who’s next?', u1 * 17, a, now); } else {
+      else if (run) { const a = ramp(t, .3, .9) * (1 - ramp(t, REEL0 - .5, REEL0)); this.title(g, X, P.H * .13, 'Who’s next?', u1 * 15, a, now); } else {
         const left = this.lists(now).wait.length;
         this.title(g, X, P.H * .22, s.title, u1 * 15, 1, now, P.W * .9);
         const sub = !s.people.length ? 'Add names in the control panel' : left === 0 ? 'Everyone has had a turn!' : `${left} ${left === 1 ? 'name' : 'names'} in the box`;
@@ -116,16 +125,18 @@ export class ElephantStage {
     const gr = g.createLinearGradient(0, y - z / 2, 0, y + z / 2); gr.addColorStop(0, '#fff6d8'); gr.addColorStop(.55, '#ffd36a'); gr.addColorStop(1, '#f09a2e'); g.fillStyle = gr; g.fillText(text, x, y); g.restore();
   }
 
-  // Which name the reel shows at time t: fast, then slower and slower.
+  // Fast, then slower and slower, until it stops on whoever was drawn. That
+  // name then stays put until the lid flies off and the banner takes over.
   reel(g, P, x, y, d, t) {
-    const q = clamp((t - REEL0) / (DRAW_REVEAL - .55 - REEL0)), pos = 58 * (1 - (1 - q) ** 2.4), i = Math.floor(pos), f = pos - i;
-    const r = makeRng(d.seed), order = [...d.pool].sort(() => r.next() - .5), n = order.length, h = P.H * .145, a = ramp(t, REEL0, REEL0 + .3) * (1 - ramp(t, DRAW_REVEAL - .4, DRAW_REVEAL - .05));
+    const q = clamp((t - REEL0) / (LOCK - REEL0)), pos = 58 * (1 - (1 - q) ** 2.4), i = Math.floor(pos + 1e-9), f = Math.max(0, pos - i), lock = ramp(t, LOCK, LOCK + .2);
+    const r = makeRng(d.seed), order = [...d.pool].sort(() => r.next() - .5), n = order.length, h = P.H * .145, a = ramp(t, REEL0, REEL0 + .3);
+    { const end = 58 % n, w = order.indexOf(d.name); [order[end], order[w]] = [order[w], order[end]]; }
     g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(1 + .04 * q, 1 + .04 * q);
     const w = P.W * .62;
     rr(g, -w / 2, -h * 1.15, w, h * 2.3, h * .22); g.fillStyle = 'rgba(28,5,8,.86)'; g.fill(); g.lineWidth = h * .07; g.strokeStyle = '#f0b545'; g.stroke(); g.clip();
     for (let k = -2; k <= 2; k++) {
-      const name = order[((i + k) % n + n) % n], yy = (k - smooth(clamp(f * 1.6 - .3)) + 0) * h * 1.02, e = 1 - Math.min(1, Math.abs(yy) / (h * 1.25));
-      g.globalAlpha = a * (.15 + .85 * e); g.fillStyle = Math.abs(yy) < h * .5 ? '#fff4d6' : '#c99b62'; fitFont(g, name, w * .86, h * .78, 'Lilita'); g.save(); g.translate(0, yy); g.scale(1, .55 + .45 * e); g.fillText(name, 0, 0); g.restore();
+      const name = order[((i + k) % n + n) % n], yy = (k - smooth(clamp(f * 1.6 - .3)) + 0) * h * 1.02, e = 1 - Math.min(1, Math.abs(yy) / (h * 1.25)), mid = Math.abs(yy) < h * .5;
+      g.globalAlpha = a * (.15 + .85 * e) * (mid ? 1 : 1 - lock); g.fillStyle = mid ? (lock > .5 ? '#ffd35a' : '#fff4d6') : '#c99b62'; fitFont(g, name, w * .74, h * .78, 'Lilita'); g.save(); g.translate(0, yy); const z = mid ? 1 + lock * (.16 + .05 * Math.sin((t - LOCK) * 14)) : 1; g.scale(z, (.55 + .45 * e) * z); g.fillText(name, 0, 0); g.restore();
     }
     g.restore();
     // marquee bulbs round the window
@@ -133,9 +144,9 @@ export class ElephantStage {
   }
 
   banner(g, P, x, y, d, u, env) {
-    const lines = nameLines(d.name), pop = u < .7 ? 1 + 1.4 * Math.exp(-u * 7) * Math.cos(u * 16) - Math.exp(-u * 14) * 2.2 : 1 + .012 * Math.sin(u * 2), k = Math.max(0, pop);
+    const lines = nameLines(d.name), pop = 1 - .32 * Math.exp(-u * 6) * Math.cos(u * 15) + .012 * Math.sin(u * 2), k = Math.max(0, pop);
     y += lines.length > 1 ? P.H * .03 : 0;
-    const w = P.W * .84, h = P.H * (lines.length > 1 ? .33 : .27), rise = (1 - smooth(u / .45)) * P.H * .35;
+    const w = P.W * .84, h = P.H * (lines.length > 1 ? .33 : .27), rise = 0;
     g.save(); g.translate(x, y + rise); g.scale(k, k); g.rotate(-.022 * Math.exp(-u) + .004 * Math.sin(u * 1.3));
     g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = h * .15; g.shadowOffsetY = h * .04;
     const bg = g.createLinearGradient(0, -h / 2, 0, h / 2); bg.addColorStop(0, '#c4161f'); bg.addColorStop(1, '#7d0a12'); rr(g, -w / 2, -h / 2, w, h, h * .13); g.fillStyle = bg; g.fill();
@@ -162,7 +173,7 @@ export class ElephantStage {
     if (run && num >= 1 && num <= 5) {
       const f = num - left, k = 1 + .7 * Math.exp(-f * 9);
       g.save(); g.translate(X, H * .5); g.scale(k, k); this.title(g, 0, 0, String(num), H * .78, ramp(f, 0, .08) * (1 - ramp(f, .72, 1) * .75)); g.restore();
-    } else if (run && t > 3.6) this.title(g, X, H * .5, 'Drum roll…', H * .24, ramp(t, 3.6, 4.2) * (1 - ramp(t, 5.6, 6)), 1, P.W * .8);
+    } else if (run && t > 4.4) this.title(g, X, H * .5, 'Drum roll…', H * .24, ramp(t, 4.4, 4.8) * (1 - ramp(t, 5.6, 6)), 1, P.W * .8);
     const a = (run ? 1 - ramp(t, .4, 1.1) : 1) * (1 - big);
     if (a <= 0 || !this.state.people.length) return;
     const list = pos === 'L' ? wait.map((p) => p.name) : gone.map((p) => `${p.order}. ${p.name}`);
@@ -177,20 +188,26 @@ export class ElephantStage {
 
   // Name tags leave the side screens and dive into the box.
   tags(g, P, d, t, box, floor) {
-    if (t < .8 || t > 4.8) return;
-    const R = this.world.rects, r = makeRng(d.seed + 77), n = Math.min(26, Math.max(12, d.pool.length)), topY = floor + box.h * 1.15;
+    if (t < .8 || t > LID_DOWN + .1) return;
+    const R = this.world.rects, r = makeRng(d.seed + 77), n = Math.min(26, Math.max(12, d.pool.length)), topY = floor + box.h * .80, own = W0(this.world);
     for (let i = 0; i < n; i++) {
-      const name = d.pool[i % d.pool.length], q = R[i % 2 ? 'R' : 'L'], x0 = lerp(q.x0, q.x1, r.range(.12, .88)), y0 = lerp(q.y0, q.y1, r.range(.15, .85)), t0 = .8 + r.range(0, 1.5), T = r.range(1.5, 2.1), ph = r.next() * TAU, col = TAGS[r.int(0, 4)], up = r.range(.55, 1.1);
+      const name = d.pool[i % d.pool.length], q = R[i % 2 ? 'R' : 'L'], x0 = lerp(q.x0, q.x1, r.range(.12, .88)), y0 = lerp(q.y0, q.y1, r.range(.15, .85)), t0 = .8 + r.range(0, 1.6), T = r.range(1.5, 2.0), ph = r.next() * TAU, col = TAGS[r.int(0, 4)], up = r.range(.75, 1.15);
       const v = (t - t0) / T, app = ramp(t, .8, 1.2); if (v >= 1) continue;
       const k = v <= 0 ? 0 : v * v * (3 - 2 * v), cy = R.C.y0 + R.C.h * up, bx = box.x + (x0 < box.x ? -1 : 1) * 8;
       const x = (1 - k) ** 3 * x0 + 3 * (1 - k) ** 2 * k * lerp(x0, bx, .35) + 3 * (1 - k) * k * k * bx + k ** 3 * box.x, y = (1 - k) ** 3 * y0 + 3 * (1 - k) ** 2 * k * (y0 + 10) + 3 * (1 - k) * k * k * cy + k ** 3 * topY;
-      const [px, py] = P.px(x, y + Math.sin(t * 3 + ph) * .25), z = P.ppi * 2.1 * (1 - .55 * k);
+      const [px, py] = P.px(x, y + Math.sin(t * 3 + ph) * .25), z = P.ppi * 2.1 * own * (1 - .6 * k);
       if (px < -P.W * .4 || px > P.W * 1.4 || py < -P.H * .4 || py > P.H * 1.4) continue;
-      g.save(); g.globalAlpha = app; g.translate(px, py); g.rotate(Math.sin(t * 5 + ph) * .16 + k * 5 * (i % 2 ? 1 : -1)); g.font = `400 ${z}px Lilita`; const w = Math.min(z * 9, g.measureText(name).width) + z * 1.3;
+      g.save(); g.globalAlpha = app;
+      // Inside the box the front walls hide it.
+      if (k > .75) { const [bx0, by0] = P.px(box.x - box.h * .735, floor + box.h * 1.139), [bx1] = P.px(box.x + box.h * .735, 0), [bm, bmy] = P.px(box.x - box.h * .185, floor + box.h), [, by1] = P.px(0, floor + box.h * 1.067); g.beginPath(); g.moveTo(-9, -P.H); g.lineTo(P.W + 9, -P.H); g.lineTo(P.W + 9, by1); g.lineTo(bx1, by1); g.lineTo(bm, bmy); g.lineTo(bx0, by0); g.lineTo(-9, by0); g.closePath(); g.clip(); }
+      g.translate(px, py); g.rotate(Math.sin(t * 5 + ph) * .16 + k * 5 * (i % 2 ? 1 : -1)); g.font = `400 ${z}px Lilita`; const w = Math.min(z * 9, g.measureText(name).width) + z * 1.3;
       g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = z * .3; rr(g, -w / 2, -z * .8, w, z * 1.6, z * .3); g.fillStyle = col; g.fill(); g.shadowBlur = 0; g.lineWidth = z * .09; g.strokeStyle = '#ffe2a0'; g.stroke(); g.fillStyle = '#fff'; g.fillText(name, 0, z * .04, z * 9); g.restore();
     }
   }
 }
+
+// Tags keep one physical size although the side screens see more of the scene.
+const W0 = (w) => (w.pos === 'C' ? 1 : w.sideZoom || 1);
 
 function edgePoint(f, w, h) {
   let s = f * 2 * (w + h);

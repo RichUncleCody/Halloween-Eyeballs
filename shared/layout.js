@@ -9,6 +9,7 @@ export const ASPECTS = {
 // Estimated from the photo of the wall: a big TV up high and two matching
 // monitors on the desks below it, left and right.
 export const DEFAULT_LAYOUT = {
+  sideZoom: 1.5, // how much more of the scene the side screens take in
   screens: {
     L: { diag: 32, aspect: '16:9', x: -56, y: -25 },
     C: { diag: 65, aspect: '16:9', x: 0, y: 0 },
@@ -22,7 +23,7 @@ const clampNum = (v, a, b, d) => {
 };
 
 export function normalizeLayout(l) {
-  const out = { screens: {} };
+  const out = { sideZoom: clampNum(l?.sideZoom, 1, 2, DEFAULT_LAYOUT.sideZoom), screens: {} };
   for (const e of ['L', 'C', 'R']) {
     const d = DEFAULT_LAYOUT.screens[e];
     const s = l?.screens?.[e] || {};
@@ -80,5 +81,11 @@ export function sceneMap(layout) {
 export function sceneRect(layout, pos) {
   const m = sceneMap(layout), r = rectOf(layout.screens[pos]);
   const [x0, y0] = m.toScene(r.x0, r.y0), [x1, y1] = m.toScene(r.x1, r.y1);
-  return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+  // The side screens hang by the foreground, where houses and presents are
+  // large. Stepping back shows whole ones, with more of what is behind them.
+  const cx = (x0 + x1) / 2, asp = (x1 - x0) / (y1 - y0);
+  let w = x1 - x0, h = y1 - y0;
+  if (pos !== 'C') { h = Math.min(h * (layout.sideZoom ?? 1), PANO.y1 - PANO.y0, (PANO.x1 - PANO.x0) / asp); w = h * asp; }
+  const X = Math.max(PANO.x0, Math.min(PANO.x1 - w, cx - w / 2)), Y = Math.max(PANO.y0, Math.min(PANO.y1 - h, y0 - (h - (y1 - y0)) * .15));
+  return pos === 'C' ? { x0, y0, x1, y1, w, h } : { x0: X, y0: Y, x1: X + w, y1: Y + h, w, h };
 }

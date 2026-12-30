@@ -26,7 +26,7 @@ before(async () => {
 after(() => proc?.kill());
 
 test('serves the eye pages and assets', async () => {
-  for (const p of ['/L', '/c', '/R/', '/', '/control', '/wall', '/js/main.js', '/shared/catalog.js', '/fonts/Creepster-Regular.ttf']) {
+  for (const p of ['/L', '/c', '/R/', '/', '/control', '/wall', '/button', '/js/button.js', '/css/button.css', '/button.webmanifest', '/js/main.js', '/shared/catalog.js', '/fonts/Creepster-Regular.ttf']) {
     const r = await fetch(base + p);
     assert.equal(r.status, 200, p);
   }

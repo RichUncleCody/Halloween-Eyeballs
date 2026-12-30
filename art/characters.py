@@ -449,7 +449,12 @@ def box_part(part):
     red = C('bigbox', (.60, .012, .022), .28, coat=.7); gold = GOLD()
     Rz = Matrix.Rotation(.5, 4, 'Z')
     if part == 'base':
-        Mesh().box((0, 0, .45), (1, 1, .9), Rz).obj('b', red, bevel=.015); Mesh().box((0, 0, .45), (.17, 1.012, .902), Rz).box((0, 0, .4495), (1.014, .17, .906), Rz).obj('r', gold, bevel=.004)
+        # hollow, so names can be thrown in
+        walls = Mesh().box((0, 0, .02), (1, 1, .04), Rz); strips = Mesh()
+        for s in (-1, 1):
+            walls.box((s * .48, 0, .45), (.04, 1, .9), Rz).box((0, s * .48, .45), (.92, .04, .9), Rz)
+            strips.box((s * .48, 0, .45), (.054, .17, .906), Rz).box((0, s * .48, .45), (.17, .054, .906), Rz)
+        walls.obj('b', red, bevel=.008); strips.obj('r', gold, bevel=.004)
     else:
         Mesh().box((0, 0, .12), (1.09, 1.09, .24), Rz).obj('l', red, bevel=.015); Mesh().box((0, 0, .12), (.18, 1.1, .244), Rz).box((0, 0, .12), (1.104, .18, .248), Rz).obj('r', gold, bevel=.004)
         m = Mesh()

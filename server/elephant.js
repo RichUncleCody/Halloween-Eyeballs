@@ -71,6 +71,6 @@ export class Elephant {
   }
 
   view() {
-    return { active: this.active, title: this.title, people: this.people, draw: this.draw, drawing: this.drawing(), left: this.waiting().length };
+    return { active: this.active, title: this.title, people: this.people, draw: this.draw, drawing: this.drawing(), busy: this.busy(), left: this.waiting().length };
   }
 }

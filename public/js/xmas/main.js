@@ -1,6 +1,6 @@
 // One screen of the Christmas show. /L, /C or /R picks which one this is.
 
-import { sceneRect, sceneMap, rectOf, normalizeLayout, DEFAULT_LAYOUT, PANO } from '/shared/layout.js';
+import { sceneRect, rectOf, normalizeLayout, DEFAULT_LAYOUT, PANO } from '/shared/layout.js';
 import { XMAS_SPECIAL_MAP, XMAS_QUIRK_MAP, SCENE_MAP, LIGHTS, SKIES } from '/shared/christmas.js';
 import { Clock } from '../clock.js';
 import { Awake } from '../wakelock.js';
@@ -40,7 +40,8 @@ function layout() {
   const dpr = Math.min(window.devicePixelRatio || 1, PREVIEW ? 1 : 2);
   P.dpr = Math.min(dpr, Math.sqrt(3840 * 2160 / (P.W * P.H)));
   world.rects = { L: sceneRect(state.layout, 'L'), C: sceneRect(state.layout, 'C'), R: sceneRect(state.layout, 'R') };
-  world.bounds = sceneMap(state.layout).bounds;
+  { const v = Object.values(world.rects); world.bounds = { x0: Math.min(...v.map((r) => r.x0)), x1: Math.max(...v.map((r) => r.x1)), y0: Math.min(...v.map((r) => r.y0)), y1: Math.max(...v.map((r) => r.y1)) }; }
+  world.sideZoom = state.layout.sideZoom;
   const r = world.rect;
   // Keep inches true even if the window isn't exactly the screen's shape.
   P.ppi = Math.max(P.W / r.w, P.H / r.h);
@@ -200,13 +201,14 @@ function frame() {
 
 // Lines that only join up when the sizes and distances are right.
 function drawAlign() {
-  const m = sceneMap(state.layout), r = rectOf(state.layout.screens[POS]), px = (x, y) => P.px(...m.toScene(x, y)), line = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(...px(x0, y0)); g.lineTo(...px(x1, y1)); g.stroke(); };
+  // In real inches, whatever part of the scene this screen shows.
+  const r = rectOf(state.layout.screens[POS]), ppi = Math.max(P.W / r.w, P.H / r.h), px = (x, y) => [P.W / 2 + (x - (r.x0 + r.x1) / 2) * ppi, P.H / 2 - (y - (r.y0 + r.y1) / 2) * ppi], line = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(...px(x0, y0)); g.lineTo(...px(x1, y1)); g.stroke(); };
   g.save(); g.fillStyle = 'rgba(0,0,0,.72)'; g.fillRect(0, 0, P.W, P.H);
   const u = P.H / 1000; g.lineWidth = 2 * u;
   for (let i = -300; i <= 300; i += 5) { g.strokeStyle = i % 10 ? 'rgba(120,170,255,.25)' : 'rgba(120,170,255,.6)'; if (i >= r.x0 && i <= r.x1) line(i, r.y0, i, r.y1); if (i >= r.y0 && i <= r.y1) line(r.x0, i, r.x1, i); }
   const cs = state.layout.screens; g.lineWidth = 7 * u;
   g.strokeStyle = '#ff4d4d'; line(cs.L.x, cs.L.y, cs.C.x, cs.C.y); g.strokeStyle = '#4dff7a'; line(cs.C.x, cs.C.y, cs.R.x, cs.R.y); g.strokeStyle = '#ffd34d'; line(cs.L.x, cs.L.y, cs.R.x, cs.R.y);
-  g.strokeStyle = '#fff'; for (const q of [20, 40, 60]) { const [x, y] = px(0, 0); g.beginPath(); g.arc(x, y, q * P.ppi / m.k, 0, 7); g.stroke(); }
+  g.strokeStyle = '#fff'; for (const q of [20, 40, 60]) { const [x, y] = px(0, 0); g.beginPath(); g.arc(x, y, q * ppi, 0, 7); g.stroke(); }
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `400 ${70 * u}px Lilita`; g.fillText(`${POS}  ·  ${cs[POS].diag}″`, P.W / 2, P.H * .16); g.font = `400 ${34 * u}px Lilita`; g.fillText('Grid squares are 5 inches. Lines and circles should run straight from screen to screen.', P.W / 2, P.H * .9, P.W * .95);
   g.restore();
 }

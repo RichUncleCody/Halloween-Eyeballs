@@ -44,7 +44,7 @@
         <p class="we-now" id="weNow" aria-live="polite"></p>
         <ol id="weGone" class="we-gone"></ol>
         <div class="row"><button id="weReset">↺ Start over</button></div>
-        <p class="hint">Webhook: <code id="weHook"></code><br>GET or POST. It turns this mode on by itself, and ignores repeats while a draw is running.</p>
+        <p class="hint">Webhook: <code id="weHook"></code><br>GET or POST. It turns this mode on by itself, and ignores repeats while a draw is running.<br>Tablet button: <a id="weButton" target="_blank" rel="noopener" href="/button"></a></p>
       </div>
     </div>
   </section>
@@ -95,6 +95,7 @@
     <div class="row">
       <label class="inline">Units <select id="unit"><option value="in">inches</option><option value="cm">centimetres</option></select></label>
       <label class="inline"><input type="checkbox" id="mirror" checked> Left and right match</label>
+      <label class="inline">Side screens zoomed out <input type="range" id="sideZoom" min="1" max="2" step="0.05"> <output id="sideZoomOut"></output></label>
       <button id="alignBtn">📐 Alignment pattern</button>
       <button id="layoutReset">↺ Defaults</button>
     </div>

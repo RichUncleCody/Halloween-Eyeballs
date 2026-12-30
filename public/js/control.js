@@ -257,6 +257,8 @@ function renderElephant() {
   const hidden = e.drawing ? e.draw.id : null, last = gone.find((p) => p.id !== hidden);
   $('#weNow').textContent = e.drawing ? '🥁 Drawing…' : !e.people.length ? 'Add some names to get started.' : e.left === 0 ? `That was everyone. Last up: ${last?.name}` : last ? `Now: ${last.name} (#${last.order}) · ${e.left} left in the box` : `${e.left} names in the box`;
   $('#weGone').replaceChildren(...gone.filter((p) => p.id !== hidden).map((p) => el('li', { value: p.order }, p.name, ' ', el('button', { class: 'tiny', title: `Put ${p.name} back in the box`, onclick: () => post('/api/elephant/putback', { id: p.id }) }, 'put back'))));
+  $('#weButton').textContent = `${location.origin}/button`;
+  $('#weButton').href = `/button${tokenInput.value ? `?token=${encodeURIComponent(tokenInput.value)}` : ''}`;
   $('#weHook').textContent = `${location.origin}/hook/draw${tokenInput.value ? '?token=<your token>' : ''}`;
 }
 
@@ -291,6 +293,7 @@ function field(label, value, set, attrs = {}) {
 }
 function drawWall() {
   if (!wall) return;
+  $('#sideZoom').value = wall.sideZoom; $('#sideZoomOut').textContent = `${wall.sideZoom.toFixed(2).replace(/0$/, '')}×`;
   const map = $('#wallmap'), rs = Object.fromEntries(['L', 'C', 'R'].map((e) => [e, rectOf(wall.screens[e])])), v = Object.values(rs);
   if (!drag) {
     const x0 = Math.min(...v.map((r) => r.x0)), x1 = Math.max(...v.map((r) => r.x1)), y0 = Math.min(...v.map((r) => r.y0)), y1 = Math.max(...v.map((r) => r.y1)), m = (x1 - x0) * .06;
@@ -338,6 +341,7 @@ function startDrag(ev, e, d) {
   d.addEventListener('pointerup', up, { once: true });
   d.addEventListener('pointercancel', up, { once: true });
 }
+$('#sideZoom').addEventListener('input', (e) => { if (!wall) return; wall.sideZoom = Number(e.target.value); pushWall(); });
 $('#alignBtn').addEventListener('click', () => post('/api/align', { on: !state.align }));
 $('#layoutReset').addEventListener('click', () => post('/api/layout', { reset: true }).then((r) => { if (r) { wall = normalizeLayout(r.layout); drawWall(); toast('Back to defaults'); } }));
 

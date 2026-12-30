@@ -105,6 +105,8 @@ If you play something by hand that belongs in another scene, the show goes there
 
 The **Screens** card in the control panel holds the real size, shape and position of each screen, in inches or centimetres. Drag the screens on the little map, or type the two distances a tape measure gives you: the sideways gap from the centre screen's edge, and how far a side screen's top is below the centre screen's bottom edge (negative if they overlap). Then turn on the **alignment pattern** and nudge until the lines and circles run straight from one screen to the next.
 
+The side screens hang where the foreground is, so they show a somewhat wider view than the centre screen. The **Side screens zoomed out** slider sets how much (1× is the strict, life-size view).
+
 It starts out set for a 65″ TV with a 32″ monitor below it on either side.
 
 ---
@@ -117,6 +119,8 @@ It starts out set for a 65″ TV with a 32″ monitor below it on either side.
 4. Leave the mode to go back to the theme you had.
 
 Everybody is drawn once. The side screens show who has had a turn and who is still in the box. You can put a person back in the box, start over, or edit the list halfway through, and it all survives a restart.
+
+**Tablet button:** open `http://<server>:8080/button` on a tablet for one big button. It starts White Elephant mode, then draws the next name, counts down with the screens, and shows who is up. Names are still added, put back and reset from the control panel. Tap **Full screen**, or add the page to the home screen, to hide the browser. With `CONTROL_TOKEN` set, open `/button?token=<token>`.
 
 **Webhook:** `http://<server>:8080/hook/draw`, `GET` or `POST`, no body needed. It enters the mode by itself if you forgot, and answers `409` while a draw is running, so a double press never uses up a second name. If you set `CONTROL_TOKEN`, add `?token=<token>`.
 

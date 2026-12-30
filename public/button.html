@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Draw the next name</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#12060a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/button.webmanifest">
+<link rel="stylesheet" href="/css/button.css">
+</head>
+<body data-view="connecting">
+<div id="snow" aria-hidden="true"></div>
+<main>
+  <h1 id="title">White Elephant</h1>
+  <div id="stage">
+    <button id="draw" type="button" disabled>
+      <span class="rim" aria-hidden="true"></span>
+      <span class="cap"><span id="label">Draw the next name</span></span>
+    </button>
+    <p id="count" aria-hidden="true"></p>
+    <p id="name" aria-live="assertive"></p>
+  </div>
+  <p id="line" aria-live="polite">Connecting…</p>
+</main>
+<button id="full" type="button">Full screen</button>
+<script type="module" src="/js/button.js"></script>
+</body>
+</html>

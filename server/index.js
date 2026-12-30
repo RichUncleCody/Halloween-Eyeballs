@@ -377,7 +377,7 @@ function hook(req, res, url, name) {
   return name === 'draw' && ['GET', 'POST'].includes(req.method) ? drawNext(res) : notFound(res);
 }
 
-const PAGES = { '': 'index.html', control: 'control.html', wall: 'wall.html' };
+const PAGES = { '': 'index.html', control: 'control.html', wall: 'wall.html', button: 'button.html' };
 
 async function handle(req, res) {
   let url;

@@ -38,7 +38,15 @@ test('the artwork covers every screen, however they are hung', () => {
     for (const e of ['L', 'C', 'R']) {
       const r = sceneRect(l, e);
       assert.ok(r.x0 >= PANO.x0 && r.x1 <= PANO.x1 && r.y0 >= PANO.y0 - 1e-6 && r.y1 <= PANO.y1 + 1e-6, `${e} ${JSON.stringify(r)}`);
-      near(r.w * k, rectOf(l.screens[e]).w, 'same scale on every screen');
+      const life = rectOf(l.screens[e]).w / k;
+      if (e === 'C') near(r.w, life); else assert.ok(r.w >= life - 1e-6 && r.w <= life * l.sideZoom + 1e-6, `${e} zoom`);
     }
   }
+});
+
+test('the side zoom has sane limits and 1 means life size', () => {
+  assert.equal(normalizeLayout({}).sideZoom, DEFAULT_LAYOUT.sideZoom);
+  assert.equal(normalizeLayout({ sideZoom: 99 }).sideZoom, 2);
+  const l = normalizeLayout({ sideZoom: 1 });
+  near(sceneRect(l, 'L').w * sceneMap(l).k, rectOf(l.screens.L).w);
 });
