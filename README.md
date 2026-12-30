@@ -6,7 +6,7 @@ Turn three screens into one big, living holiday decoration. Pick the theme in th
 - **🎄 Christmas**: one snowy world seen through all three screens, with Santa, reindeer, a Yule log and plenty of surprises. [More below](#the-christmas-theme).
 - **🐘 White Elephant mode**: draws who picks the next present, with a drum roll. [More below](#white-elephant-gift-exchange).
 
-![The Christmas village, Yule log and forest across three screens](docs/christmas.jpg)
+![The Christmas village, Yule log, forest and market across three screens](docs/christmas.jpg)
 
 ## Halloween
 
@@ -94,7 +94,7 @@ To be sure, also turn off display sleep on the machines driving the monitors:
 
 Choose **🎄 Christmas** at the top of the control panel. The three screens become windows onto one scene, placed the way your real screens hang, so Santa really does leave the big screen and turn up on the small one.
 
-- **Three scenes**, changing every 10 minutes or so: a **snowy village** by a frozen pond, a **Yule log** living room (a live fire simulation, a tree, a sleeping cat, and milk and cookies), and a **reindeer forest** with a cabin.
+- **Four scenes**, changing every 10 minutes or so: a **snowy village** by a frozen pond, a **Yule log** living room (real filmed flames, a tree, a cat that breathes in its sleep, and milk and cookies), a **reindeer forest** with a cabin, and a **Christmas market** with a tall tree on the square and a carousel that turns.
 - **Always moving**: every string of lights is live, the fire lights the room, snow falls at several depths and lands behind the houses, and the weather drifts between flurries, clear skies, snowfall and northern lights.
 - **24 specials** (about one every 5 minutes): 🎅 `santa` · 🌕 `moonride` · 🚂 `express` · 🦌 `herd` · 🌌 `aurora` · ❄️ `snowfight` · 🌨️ `blizzard` · 🎆 `fireworks` · 🐧 `penguins` · 🎁 `giftdrop` · 🛸 `ufo` · 👁️ `eyes` (guess who's back) · 🎄 `lightshow` · 💡 `message` · 📅 `countdown` · 🍪 `gingerdash` · ⛄ `snowmen` · 💂 `nutmarch` · 🐘 `elephant` · 🥛 `cookies` · 🔥 `magicfire` · 🚃 `toytrain` · 🧝 `mantelelves` · 🕯️ `storytime`
 - **12 quirks** (about one every 45 seconds): 🌠 `shootingstar` · 💨 `gust` · 🔴 `farsleigh` · 🪟 `whowindow` · 🐧 `icepenguin` · 🧝 `elfpeek` · ✨ `twinkle` · 🔌 `shortout` · 🎇 `embers` · 🐈 `catnap` · 🍪 `mousedash` · 🕯️ `candlepuff`
@@ -175,7 +175,7 @@ curl -X POST $S/api/reload                        # reload every screen
 
 # themes and Christmas
 curl -X POST $S/api/theme   -d 'theme=christmas'     # or halloween
-curl -X POST $S/api/scene   -d 'scene=room'          # village | room | forest, or {} for the next one
+curl -X POST $S/api/scene   -d 'scene=room'          # village | room | forest | market, or {} for the next one
 curl -X POST $S/api/lights  -d 'lights=candycane'    # classic warm candycane icicle evergreen sugarplum
 curl -X POST $S/api/weather -d 'weather=aurora'      # flurries clear snowfall aurora
 curl -X POST $S/api/config  -d 'scene=room'          # stay in one scene ("auto" to rotate again)
@@ -316,7 +316,13 @@ art/*.py             the scripts that make it
 
 Everything was modelled in code and rendered with Blender's Cycles. Each scene is one panorama rendered in separate light groups (sky, windows, each colour of string light, fire), plus a depth map, and the browser mixes them live. To make changes, `pip install bpy numpy pillow openexr` and run the scripts in [`art/`](art): `village.py` and `livingroom.py` write a multi-layer EXR that `pack.py` turns into the files in `public/art`, and `characters.py` renders the sprites.
 
-The village has one more step: its render was repainted to look like a photo with the open image model Z-Image Turbo and its tile ControlNet (both Apache 2.0), which keep every house and tree in place. `repaint.py guide` writes the picture to repaint and `repaint.py import` turns the result back into the layers above (needs `pip install opencv-python-headless`).
+Those renders were then made to look like photos with open models, run on a rented GPU:
+
+- **Scenes**: `repaint.py guide` writes the picture to repaint, Z-Image Turbo with its tile ControlNet repaints it while keeping every house and tree in place, and `repaint.py import` turns the result back into the layers above.
+- **The market** began as a painted picture. Qwen-Image-Edit-2511 painted it a second time with all lights off, Depth Anything V2 Small measured its depth, and `relight.py` works out the light layers from the difference.
+- **Characters, flames and the carousel** were filmed with Wan 2.2, starting from a still. BiRefNet cut the characters out, and `filmed.py` finds a clean loop and packs the sprite sheet.
+
+Every one of these models is Apache 2.0, except BiRefNet, which is MIT. The scripts also need `pip install opencv-python-headless`. If a browser can't play the fire video, the screen falls back to a computed fire.
 
 Preview one event with `http://localhost:8080/wall?theme=christmas&offline=1&scene=village&fx=santa` (add `&t=6` to freeze it).
 

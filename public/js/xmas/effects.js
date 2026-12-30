@@ -130,9 +130,9 @@ export const EFFECTS = {
   moonride(api) {
     const W = api.world, dir = api.rng.sign();
     return { frame(t, S, env) {
-      const w = api.env(t, 3, 3), C = W.rects.C, R = C.h * .29;
-      env.moon = [lerp(env.moon[0], (C.x0 + C.x1) / 2, w), lerp(env.moon[1], C.y1 - R * 1.12, w)]; env.moonR = lerp(env.moonR, R, w); env.snow *= 1 - .7 * w; env.fog *= 1 - .8 * w;
-      const at = (q) => { const x = (-64 + (q - 3.2) * 11) * dir; return [x, C.y1 - R * 1.25 + Math.sin(x * .06) * 1.8 * dir]; };
+      const w = api.env(t, 3, 3), C = W.rects.C, sq = W.scene === 'market', R = C.h * (sq ? .2 : .29), mx = lerp(C.x0, C.x1, sq ? .25 : .5); // beside the market's tall tree
+      env.moon = [lerp(env.moon[0], mx, w), lerp(env.moon[1], C.y1 - R * 1.12, w)]; env.moonR = lerp(env.moonR, R, w); env.snow *= 1 - .7 * w; env.fog *= 1 - .8 * w;
+      const at = (q) => { const x = (-64 + (q - 3.2) * 11) * dir; return [x, C.y1 - R * 1.25 + Math.sin(x * .06) * (sq ? .8 : 1.8) * dir]; };
       if (t > 1) team(S, W, t, at, 1.0, { depth: .99, light: [.02, .025, .05], mix: [.008, .010, .022, .93], trail: .7 });
     } };
   },

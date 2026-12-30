@@ -258,6 +258,8 @@ export class Stage {
   sprite(name) {
     let s = this.sprites[name];
     if (!s) {
+      // The sheets are big and the show runs all night: let go of those nobody has used for a minute.
+      for (const [k, o] of Object.entries(this.sprites)) if (o.ready && performance.now() - o.used > 60000) { this.gl.deleteTexture(o.t); delete this.sprites[k]; }
       s = this.sprites[name] = { ready: false };
       s.promise = (async () => {
         const meta = await (await fetch(`/art/sprites/${name}.json`)).json();
@@ -268,6 +270,7 @@ export class Stage {
         bmp.close();
       })().catch((err) => { console.warn('sprite', name, err); });
     }
+    s.used = performance.now();
     return s;
   }
 
