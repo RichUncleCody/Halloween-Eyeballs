@@ -1,6 +1,14 @@
-# 👁️ Halloween Eyeballs
+# 👁️🎄 Holiday Screens (Halloween Eyeballs)
 
-Turn a row of three monitors into three giant, living eyeballs that watch your guests.
+Turn three screens into one big, living holiday decoration. Pick the theme in the control panel:
+
+- **🎃 Halloween**: three giant eyeballs that watch your guests.
+- **🎄 Christmas**: one snowy world seen through all three screens, with Santa, reindeer, a Yule log and plenty of surprises. [More below](#the-christmas-theme).
+- **🐘 White Elephant mode**: draws who picks the next present, with a drum roll. [More below](#white-elephant-gift-exchange).
+
+![The Christmas village, Yule log and forest across three screens](docs/christmas.jpg)
+
+## Halloween
 
 ![Preview of the three screens and some of the specials](docs/preview.jpg)
 
@@ -82,10 +90,43 @@ To be sure, also turn off display sleep on the machines driving the monitors:
 
 ---
 
+## The Christmas theme
+
+Choose **🎄 Christmas** at the top of the control panel. The three screens become windows onto one scene, placed the way your real screens hang, so Santa really does leave the big screen and turn up on the small one.
+
+- **Three scenes**, changing every 10 minutes or so: a **snowy village** by a frozen pond, a **Yule log** living room (a live fire simulation, a tree, a sleeping cat, and milk and cookies), and a **reindeer forest** with a cabin.
+- **Always moving**: every string of lights is live, the fire lights the room, snow falls at several depths and lands behind the houses, and the weather drifts between flurries, clear skies, snowfall and northern lights.
+- **24 specials** (about one every 5 minutes): 🎅 `santa` · 🌕 `moonride` · 🚂 `express` · 🦌 `herd` · 🌌 `aurora` · ❄️ `snowfight` · 🌨️ `blizzard` · 🎆 `fireworks` · 🐧 `penguins` · 🎁 `giftdrop` · 🛸 `ufo` · 👁️ `eyes` (guess who's back) · 🎄 `lightshow` · 💡 `message` · 📅 `countdown` · 🍪 `gingerdash` · ⛄ `snowmen` · 💂 `nutmarch` · 🐘 `elephant` · 🥛 `cookies` · 🔥 `magicfire` · 🚃 `toytrain` · 🧝 `mantelelves` · 🕯️ `storytime`
+- **12 quirks** (about one every 45 seconds): 🌠 `shootingstar` · 💨 `gust` · 🔴 `farsleigh` · 🪟 `whowindow` · 🐧 `icepenguin` · 🧝 `elfpeek` · ✨ `twinkle` · 🔌 `shortout` · 🎇 `embers` · 🐈 `catnap` · 🍪 `mousedash` · 🕯️ `candlepuff`
+
+If you play something by hand that belongs in another scene, the show goes there first.
+
+### Screen sizes and positions
+
+The **Screens** card in the control panel holds the real size, shape and position of each screen, in inches or centimetres. Drag the screens on the little map, or type the two distances a tape measure gives you: the sideways gap from the centre screen's edge, and how far a side screen's top is below the centre screen's bottom edge (negative if they overlap). Then turn on the **alignment pattern** and nudge until the lines and circles run straight from one screen to the next.
+
+It starts out set for a 65″ TV with a 32″ monitor below it on either side.
+
+---
+
+## White Elephant gift exchange
+
+1. In the control panel, type everyone's names into the **White Elephant** card, one per line, and save.
+2. Press **Enter White Elephant mode**. An elephant and a very large present take over all three screens, whichever theme is on.
+3. Press **Draw the next name**, or call the webhook. Name tags fly out of the side screens into the box, it rattles, and 11 seconds later the lid blows off and the name is up in lights.
+4. Leave the mode to go back to the theme you had.
+
+Everybody is drawn once. The side screens show who has had a turn and who is still in the box. You can put a person back in the box, start over, or edit the list halfway through, and it all survives a restart.
+
+**Webhook:** `http://<server>:8080/hook/draw`, `GET` or `POST`, no body needed. It enters the mode by itself if you forgot, and answers `409` while a draw is running, so a double press never uses up a second name. If you set `CONTROL_TOKEN`, add `?token=<token>`.
+
+---
+
 ## The control panel (`/control`)
 
 From the control panel you can:
 
+- Switch between Halloween and Christmas, run the White Elephant draw, and (for Christmas) choose the scene, lights and weather and set up the screens.
 - Play any special or quirk, or a random one. Untick a checkbox to drop an effect from the auto rotation.
 - Write your own three words across the screens ("HAPPY / BIRTHDAY / SAM").
 - Tap a top-down map of the room to make every eye look at that spot, or drag to have them follow your finger.
@@ -128,6 +169,20 @@ curl -X POST $S/api/wake                          # ...and snap open
 curl -X POST $S/api/config -H 'Content-Type: application/json' -d '{"specialMean":180,"quirkMean":30,"auto":true,"disabled":["googly"]}'
 curl -X POST $S/api/reload                        # reload every screen
 
+# themes and Christmas
+curl -X POST $S/api/theme   -d 'theme=christmas'     # or halloween
+curl -X POST $S/api/scene   -d 'scene=room'          # village | room | forest, or {} for the next one
+curl -X POST $S/api/lights  -d 'lights=candycane'    # classic warm candycane icicle evergreen sugarplum
+curl -X POST $S/api/weather -d 'weather=aurora'      # flurries clear snowfall aurora
+curl -X POST $S/api/config  -d 'scene=room'          # stay in one scene ("auto" to rotate again)
+curl -X POST $S/api/align   -d 'on=true'             # alignment pattern
+curl -X POST $S/api/layout  -H 'Content-Type: application/json' -d '{"layout":{"screens":{"C":{"diag":77}}}}'
+
+# White Elephant
+curl -X POST $S/api/elephant/names -H 'Content-Type: application/json' -d '{"names":["Alex","Sam","Grandma Jo"]}'
+curl -X POST $S/api/elephant/enter                   # also: exit, reset, putback
+curl -X POST $S/hook/draw                            # draw the next name
+
 curl $S/api/state     # what's happening now, connected screens, history
 curl $S/api/catalog   # every effect, mood, mode and palette id
 ```
@@ -146,9 +201,10 @@ If you set `CONTROL_TOKEN`, every POST needs `Authorization: Bearer <token>` (or
 | `HTTPS_PORT` | `8443` | HTTPS port (`0` turns it off) |
 | `TLS_CERT`, `TLS_KEY` | – | Paths to your own certificate. Without them, a self-signed one is generated and cached in `/data` |
 | `TLS_HOSTS` | – | Extra hostnames/IPs for the self-signed cert, e.g. `eyes.local,192.168.1.50` |
+| `THEME` | `halloween` | Theme to start with (`halloween` or `christmas`) |
 | `SPECIAL_MEAN_SECONDS` | `300` | Average time between specials |
 | `QUIRK_MEAN_SECONDS` | `45` | Average time between quirks |
-| `PALETTE_MINUTES` | `15` | Average time between iris palette changes |
+| `PALETTE_MINUTES` | `15` | Average time between iris palette changes (light colours at Christmas) |
 | `AUTO` | `true` | Auto-director on/off |
 | `DISABLED` | – | Comma-separated effect ids to leave out of the rotation |
 | `CONTROL_TOKEN` | – | Require a token for API actions |
@@ -230,6 +286,14 @@ shared/catalog.js    every special/quirk/mood/palette (used by server AND browse
 public/js/main.js    a screen: clock sync, event playback, compositing, keep-awake
 public/js/shader.js  the eyeball (one GLSL fragment shader)
 public/js/fx/*.js    the specials and visual quirks (2-D canvas + shader parameters)
+
+shared/layout.js     the real-world wall: screen sizes and positions
+shared/christmas.js  every Christmas scene, special, quirk, light set and sky
+server/christmas.js  the Christmas show (extends director.js)
+server/elephant.js   the White Elephant list and draw
+public/js/xmas/*.js  the Christmas screens: WebGL stage, fire, events, name draw
+public/art/          the rendered artwork
+art/*.py             the Blender scripts that make it
 ```
 
 - The **server** sends small timestamped commands ("eye L: dart to (3, -0.5, 5) at 12:00:01.350", "special `bats` with seed 812 starts at 12:00:04"). Commands are scheduled about 350 ms ahead.
@@ -244,6 +308,12 @@ public/js/fx/*.js    the specials and visual quirks (2-D canvas + shader paramet
 3. Preview it locally with `http://localhost:8080/wall?offline=1&fx=myid` (add `&t=4.5` to freeze at 4.5 s).
 4. `npm test` checks that every catalog entry has an implementation.
 
+### Christmas artwork
+
+Everything was modelled in code and rendered with Blender's Cycles, so there is nothing to license. Each scene is one panorama rendered in separate light groups (sky, windows, each colour of string light, fire), plus a depth map, and the browser mixes them live. To make changes, `pip install bpy numpy pillow openexr` and run the scripts in [`art/`](art): `village.py` and `livingroom.py` write a multi-layer EXR that `pack.py` turns into the files in `public/art`, and `characters.py` renders the sprites.
+
+Preview one event with `http://localhost:8080/wall?theme=christmas&offline=1&scene=village&fx=santa` (add `&t=6` to freeze it).
+
 ### Development
 
 ```bash
@@ -255,4 +325,4 @@ There's no build step and no dependencies. Node 20+ is all you need.
 
 ---
 
-Font: [Creepster](https://fonts.google.com/specimen/Creepster) by Font Diner (SIL Open Font License, `public/fonts/Creepster-OFL.txt`).
+Fonts: [Lilita One](https://fonts.google.com/specimen/Lilita+One) (SIL Open Font License), [Mountains of Christmas](https://fonts.google.com/specimen/Mountains+of+Christmas) (Apache License 2.0) and [Creepster](https://fonts.google.com/specimen/Creepster) by Font Diner (SIL Open Font License, `public/fonts/Creepster-OFL.txt`).

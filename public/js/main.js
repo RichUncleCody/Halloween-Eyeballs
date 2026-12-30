@@ -77,6 +77,8 @@ function onEvent(ev) {
     case 'hello':
       state.clientId = ev.id;
       if (state.build && ev.build !== state.build) { location.reload(); return; }
+      // The theme changed while this screen was away: fetch the right page.
+      if (ev.state?.theme === 'christmas' && !qs.get('theme')) { location.reload(); return; }
       state.build = ev.build;
       applySnapshot(ev.state, now);
       break;

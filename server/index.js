@@ -10,10 +10,14 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { Director } from './director.js';
+import { ChristmasDirector } from './christmas.js';
+import { Elephant } from './elephant.js';
 import { loadOrCreateTls, localAddresses } from './tls.js';
 import {
   EYES, SPECIALS, QUIRKS, MODES, MOODS, PALETTES, MESSAGES, SPECIAL_MAP, QUIRK_MAP,
 } from '../shared/catalog.js';
+import { SCENES, SCENE_MAP, XMAS_SPECIALS, XMAS_QUIRKS, XMAS_MESSAGES, LIGHTS, SKIES, DRAW_REVEAL } from '../shared/christmas.js';
+import { normalizeLayout } from '../shared/layout.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -25,6 +29,11 @@ const HTTPS_PORT = env.HTTPS_PORT === undefined ? 8443 : Number(env.HTTPS_PORT);
 const DATA_DIR = env.DATA_DIR || path.join(ROOT, 'data');
 const TOKEN = env.CONTROL_TOKEN || '';
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+
+const THEMES = [
+  { id: 'halloween', title: 'Halloween Eyeballs', emoji: '👁️' },
+  { id: 'christmas', title: 'Christmas', emoji: '🎄' },
+];
 
 // A content hash of everything the browser loads. Screens reload themselves
 // when they reconnect to a server running different code.
@@ -47,6 +56,7 @@ function loadConfig() {
   if (env.SPECIAL_MEAN_SECONDS) cfg.specialMean = Number(env.SPECIAL_MEAN_SECONDS);
   if (env.QUIRK_MEAN_SECONDS) cfg.quirkMean = Number(env.QUIRK_MEAN_SECONDS);
   if (env.PALETTE_MINUTES) cfg.chapterMinutes = Number(env.PALETTE_MINUTES);
+  if (env.THEME) cfg.theme = env.THEME;
   if (env.AUTO) cfg.auto = !/^(0|false|no|off)$/i.test(env.AUTO);
   if (env.DISABLED) cfg.disabled = env.DISABLED.split(',').map((s) => s.trim()).filter(Boolean);
   try {
@@ -54,10 +64,12 @@ function loadConfig() {
   } catch { /* no saved config yet */ }
   return cfg;
 }
-function saveConfig(cfg) {
+function saveJson(file, cfg) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfg, null, 2));
+    // Write then rename, so a power cut can't leave half a file behind.
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(cfg, null, 2));
+    fs.renameSync(`${file}.tmp`, file);
   } catch (err) {
     console.warn('[config] could not save:', err.message);
   }
@@ -75,7 +87,47 @@ function broadcast(ev) {
   }
 }
 
-const director = new Director({ send: broadcast, config: loadConfig(), onConfig: saveConfig });
+const saved = loadConfig();
+const show = {
+  theme: THEMES.some((t) => t.id === saved.theme) ? saved.theme : 'halloween',
+  layout: normalizeLayout(saved.layout),
+  align: false,   // alignment pattern on the screens
+};
+let directorConfig = saved;
+const saveConfig = () => saveJson(CONFIG_FILE, { ...directorConfig, theme: show.theme, layout: show.layout });
+
+// The guest list lives in its own file, so it survives restarts mid-party.
+const ELEPHANT_FILE = path.join(DATA_DIR, 'elephant.json');
+const elephant = new Elephant({
+  state: (() => { try { return JSON.parse(fs.readFileSync(ELEPHANT_FILE, 'utf8')); } catch { return {}; } })(),
+  onChange: (e) => { saveJson(ELEPHANT_FILE, e); broadcast({ type: 'elephant', at: Date.now(), elephant: e.view() }); },
+});
+
+// The White Elephant draw is played by the Christmas renderer whatever the theme.
+const stageTheme = () => (elephant.active ? 'christmas' : show.theme);
+
+let director = null;
+function startDirector() {
+  director?.stop();
+  const Kind = show.theme === 'christmas' ? ChristmasDirector : Director;
+  director = new Kind({
+    send: (ev) => { if (stageTheme() === show.theme) broadcast(ev); },
+    config: directorConfig,
+    paused: () => elephant.active,
+    onConfig: (c) => { directorConfig = c; saveConfig(); },
+  });
+  director.start();
+}
+const showState = () => ({ theme: stageTheme(), layout: show.layout, align: show.align, elephant: elephant.view() });
+
+// Screens load a different page per theme, so changing it reloads them.
+function withStage(change) {
+  const before = stageTheme();
+  change();
+  const reloaded = stageTheme() !== before;
+  if (reloaded) broadcast({ type: 'reload', at: Date.now() });
+  return reloaded;
+}
 
 function openStream(req, res, url) {
   const raw = (url.searchParams.get('pos') || '*').toUpperCase();
@@ -97,7 +149,7 @@ function openStream(req, res, url) {
   };
   clients.add(client);
   res.write('retry: 2000\n\n');
-  res.write(`data: ${JSON.stringify({ type: 'hello', build: BUILD, id: client.id, pos, now: Date.now(), state: director.snapshot() })}\n\n`);
+  res.write(`data: ${JSON.stringify({ type: 'hello', build: BUILD, id: client.id, pos, now: Date.now(), state: { ...director.snapshot(), ...showState() } })}\n\n`);
   req.on('close', () => clients.delete(client));
 }
 
@@ -116,7 +168,7 @@ function clientList() {
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
 };
 
 function sendFile(req, res, file) {
@@ -193,9 +245,12 @@ async function api(req, res, url) {
   if (method === 'GET') {
     switch (route) {
       case 'time': return json(res, 200, { now: Date.now() });
-      case 'state': return json(res, 200, { build: BUILD, ...director.status(), clients: clientList() });
+      case 'state': return json(res, 200, { build: BUILD, ...director.status(), theme: show.theme, layout: show.layout, align: show.align, elephant: elephant.view(), clients: clientList() });
       case 'catalog':
-        return json(res, 200, { specials: SPECIALS, quirks: QUIRKS, modes: MODES, moods: MOODS, palettes: PALETTES, messages: MESSAGES });
+        if ((url.searchParams.get('theme') || show.theme) === 'christmas') {
+          return json(res, 200, { theme: 'christmas', themes: THEMES, specials: XMAS_SPECIALS, quirks: XMAS_QUIRKS, scenes: SCENES, lights: LIGHTS, skies: SKIES, messages: XMAS_MESSAGES });
+        }
+        return json(res, 200, { theme: 'halloween', themes: THEMES, specials: SPECIALS, quirks: QUIRKS, modes: MODES, moods: MOODS, palettes: PALETTES, messages: MESSAGES });
       default:
         return json(res, 405, { error: 'use POST for actions', see: '/api/catalog' });
     }
@@ -212,7 +267,30 @@ async function api(req, res, url) {
   if (!authorized(req, url)) return json(res, 401, { error: 'missing or wrong control token' });
 
   try {
+    if (show.theme !== 'halloween' && ['look', 'blink', 'mood', 'mode', 'palette'].includes(route)) return json(res, 409, { error: 'the eyes are only there in the Halloween theme' });
+    if (show.theme !== 'christmas' && ['scene', 'lights', 'weather'].includes(route)) return json(res, 409, { error: 'only in the Christmas theme' });
     switch (route) {
+      case 'theme': {
+        const id = body.theme || parts[1];
+        if (!THEMES.some((t) => t.id === id)) return json(res, 400, { error: 'unknown theme', themes: THEMES.map((t) => t.id) });
+        if (id !== show.theme) withStage(() => { show.theme = id; saveConfig(); startDirector(); });
+        return json(res, 200, { ok: true, theme: id });
+      }
+      case 'layout': {
+        show.layout = normalizeLayout(body.reset ? null : body.layout || body);
+        saveConfig();
+        broadcast({ type: 'layout', at: Date.now(), layout: show.layout });
+        return json(res, 200, { ok: true, layout: show.layout });
+      }
+      case 'align': {
+        show.align = body.on === undefined ? !show.align : /^(1|true|on|yes)$/i.test(String(body.on));
+        broadcast({ type: 'align', at: Date.now(), on: show.align });
+        return json(res, 200, { ok: true, align: show.align });
+      }
+      case 'scene': return json(res, 200, { ok: true, ...director.setScene(body.scene || parts[1]) });
+      case 'lights': return json(res, 200, { ok: true, ...director.setLights(body.lights || parts[1]) });
+      case 'weather': return json(res, 200, { ok: true, ...director.setSky(body.weather || parts[1]) });
+      case 'elephant': return elephantApi(res, parts[1] || '', body);
       case 'trigger': {
         const id = parts[1] || body.id;
         const params = body.params || {};
@@ -220,12 +298,13 @@ async function api(req, res, url) {
         if (typeof body.words === 'string') params.words = body.words.split(/[,\s]+/).filter(Boolean);
         if (body.dur) params.dur = body.dur;
         if (body.eye) params.eye = String(body.eye).toUpperCase();
+        if (elephant.active) return json(res, 409, { error: 'White Elephant mode is on: leave it first' });
         if (id === 'random') {
           const d = director.pickSpecial();
           return json(res, 200, { ok: true, fx: director.runSpecial(d.id, params, { manual: true }) });
         }
-        if (SPECIAL_MAP[id]) return json(res, 200, { ok: true, fx: director.runSpecial(id, params, { manual: true }) });
-        if (QUIRK_MAP[id]) return json(res, 200, { ok: true, quirk: director.runQuirk(id, params, { manual: true }) });
+        if (Object.hasOwn(director.catalog.specialMap, id)) return json(res, 200, { ok: true, fx: director.runSpecial(id, params, { manual: true }) });
+        if (Object.hasOwn(director.catalog.quirkMap, id)) return json(res, 200, { ok: true, quirk: director.runQuirk(id, params, { manual: true }) });
         return json(res, 404, { error: `unknown effect "${id}"`, see: '/api/catalog' });
       }
       case 'stop': return json(res, 200, { ok: true, stopped: director.stopAll() });
@@ -259,7 +338,45 @@ async function api(req, res, url) {
   }
 }
 
+// --------------------------------------------------------- White Elephant
+function elephantApi(res, action, body) {
+  const ok = (extra = {}) => json(res, 200, { ok: true, ...extra, elephant: elephant.view() });
+  switch (action) {
+    case 'names': elephant.setNames(body.names); return ok();
+    case 'title': elephant.setTitle(body.title); return ok();
+    case 'enter': withStage(() => { director.stopAll(); elephant.setActive(true); }); return ok();
+    case 'exit': withStage(() => elephant.setActive(false)); return ok();
+    case 'reset': elephant.reset(); return ok();
+    case 'putback': {
+      if (elephant.busy()) return json(res, 409, { error: 'wait for the draw to finish' });
+      const p = elephant.putBack(body.id);
+      return p ? ok({ name: p.name }) : json(res, 409, { error: 'nobody to put back' });
+    }
+    case 'draw': return drawNext(res);
+    default: return json(res, 404, { error: 'unknown White Elephant action', actions: ['names', 'title', 'enter', 'exit', 'draw', 'putback', 'reset'] });
+  }
+}
+
+function drawNext(res) {
+  // A double press or an impatient webhook retry must not burn a second name.
+  if (elephant.busy()) return json(res, 409, { error: 'a draw is already running' });
+  if (!elephant.waiting().length) return json(res, 409, { error: elephant.people.length ? 'everyone has had a turn' : 'add some names first' });
+  let draw;
+  if (!elephant.active) director.stopAll();
+  // Give screens that were showing something else time to load the stage.
+  const lead = elephant.active ? 400 : stageTheme() === 'christmas' ? 2500 : 6000;
+  withStage(() => { draw = elephant.next(lead); });
+  return json(res, 200, { ok: true, name: draw.name, order: draw.order, left: elephant.waiting().length, revealAt: draw.at + DRAW_REVEAL * 1000 });
+}
+
 // ------------------------------------------------------------------ router
+// /hook/draw takes GET or POST, for buttons that can only open a URL.
+function hook(req, res, url, name) {
+  if (!authorized(req, url)) return json(res, 401, { error: 'missing or wrong control token' });
+  req.resume();
+  return name === 'draw' && ['GET', 'POST'].includes(req.method) ? drawNext(res) : notFound(res);
+}
+
 const PAGES = { '': 'index.html', control: 'control.html', wall: 'wall.html' };
 
 async function handle(req, res) {
@@ -269,11 +386,15 @@ async function handle(req, res) {
 
   if (p === '/events') return openStream(req, res, url);
   if (p.startsWith('/api/')) return api(req, res, url);
+  if (p.startsWith('/hook/')) return hook(req, res, url, p.slice(6).replace(/\/+$/, ''));
   if (p === '/healthz') return json(res, 200, { ok: true, build: BUILD, clients: clients.size });
   if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'method not allowed' });
 
   const clean = p.replace(/^\/+|\/+$/g, '');
-  if (/^[lcr]$/i.test(clean)) return sendFile(req, res, path.join(PUBLIC, 'eye.html'));
+  if (/^[lcr]$/i.test(clean)) {
+    const want = url.searchParams.get('theme') || stageTheme();
+    return sendFile(req, res, path.join(PUBLIC, want === 'christmas' ? 'christmas.html' : 'eye.html'));
+  }
   if (Object.hasOwn(PAGES, clean)) return sendFile(req, res, path.join(PUBLIC, PAGES[clean]));
   if (clean.startsWith('shared/')) {
     const f = safeJoin(SHARED, clean.slice(7));
@@ -308,7 +429,7 @@ if (HTTPS_PORT > 0) {
   }
 }
 
-director.start();
+startDirector();
 
 function shutdown() {
   director.stop();

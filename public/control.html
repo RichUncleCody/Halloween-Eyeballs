@@ -4,17 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0706">
-<title>🎃 Eyeballs · Control</title>
+<title>Holiday Screens · Control</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/control.css">
 </head>
 <body>
 <header>
-  <h1>👁️ Halloween Eyeballs <small>control</small></h1>
+  <h1><span id="title">👁️ Halloween Eyeballs</span> <small>control</small></h1>
+  <div class="themes" id="themes" role="group" aria-label="Theme"></div>
   <div class="actions">
     <button data-post="/api/trigger/random" class="hot">🎲 Random special</button>
     <button data-post="/api/stop">⏹ Stop effect</button>
-    <button data-post="/api/blink">😑 Blink</button>
+    <button data-post="/api/blink" class="only-halloween">😑 Blink</button>
     <button id="sleepBtn">😴 Sleep</button>
     <button data-post="/api/reload" data-confirm="Reload every screen?">🔄 Reload screens</button>
   </div>
@@ -25,6 +26,36 @@
     <h2>Status</h2>
     <div class="screens" id="screens"></div>
     <dl id="statusList"></dl>
+  </section>
+
+  <section class="card wide elephant" id="elephant">
+    <h2>🐘 White Elephant <small id="weState"></small></h2>
+    <div class="we">
+      <div class="we-names">
+        <label for="weNames">Names, one per line</label>
+        <textarea id="weNames" rows="9" spellcheck="false" placeholder="Alex&#10;Sam&#10;Grandma Jo"></textarea>
+        <div class="row"><button id="weSave">💾 Save names</button><input id="weTitle" maxlength="40" aria-label="Title on the big screen" placeholder="White Elephant"></div>
+      </div>
+      <div class="we-stage">
+        <div class="row">
+          <button id="weMode">Enter White Elephant mode</button>
+          <button id="weDraw" class="hot big">🎁 Draw the next name</button>
+        </div>
+        <p class="we-now" id="weNow" aria-live="polite"></p>
+        <ol id="weGone" class="we-gone"></ol>
+        <div class="row"><button id="weReset">↺ Start over</button></div>
+        <p class="hint">Webhook: <code id="weHook"></code><br>GET or POST. It turns this mode on by itself, and ignores repeats while a draw is running.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card wide only-christmas">
+    <h2>Scene</h2>
+    <div class="grid small" id="scenes"></div>
+    <div class="split">
+      <div><h2>Lights</h2><div class="grid small" id="lights"></div></div>
+      <div><h2>Weather <small>outdoor scenes</small></h2><div class="grid small" id="skies"></div></div>
+    </div>
   </section>
 
   <section class="card wide">
@@ -38,17 +69,17 @@
   </section>
 
   <section class="card">
-    <h2>Writing on the wall</h2>
+    <h2 id="msgTitle">Writing on the wall</h2>
     <form id="msgForm" class="row">
       <input name="L" placeholder="LEFT" maxlength="24">
       <input name="C" placeholder="CENTRE" maxlength="24">
       <input name="R" placeholder="RIGHT" maxlength="24">
-      <button class="hot">🩸 Write</button>
+      <button class="hot" id="msgBtn">🩸 Write</button>
     </form>
-    <p class="hint">One word per screen. Leave all blank for a random spooky phrase.</p>
+    <p class="hint">One word per screen. Leave all blank for a random phrase.</p>
   </section>
 
-  <section class="card">
+  <section class="card only-halloween">
     <h2>Look at… <small>tap the room (monitors at the top)</small></h2>
     <div id="pad" class="pad"><div class="monitors"><i>L</i><i>C</i><i>R</i></div><div id="dot" class="dot"></div></div>
     <div class="row">
@@ -57,7 +88,20 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card wide only-christmas">
+    <h2>Screens <small>drag them, or type what your tape measure says</small></h2>
+    <div class="wallbox"><div id="wallmap" class="wallmap"></div></div>
+    <div class="screens-form" id="screensForm"></div>
+    <div class="row">
+      <label class="inline">Units <select id="unit"><option value="in">inches</option><option value="cm">centimetres</option></select></label>
+      <label class="inline"><input type="checkbox" id="mirror" checked> Left and right match</label>
+      <button id="alignBtn">📐 Alignment pattern</button>
+      <button id="layoutReset">↺ Defaults</button>
+    </div>
+    <p class="hint">Turn the alignment pattern on and adjust until the lines and circles run straight from one screen to the next.</p>
+  </section>
+
+  <section class="card only-halloween">
     <h2>Mood</h2>
     <div class="grid small" id="moods"></div>
     <h2>Gaze mode</h2>
@@ -72,7 +116,8 @@
       <label><input type="checkbox" name="auto"> Auto-director on (schedules specials &amp; quirks)</label>
       <label>Average seconds between specials <input type="number" name="specialMean" min="20" max="7200"></label>
       <label>Average seconds between quirks <input type="number" name="quirkMean" min="5" max="3600"></label>
-      <label>Minutes between palette changes <input type="number" name="chapterMinutes" min="1" max="240"></label>
+      <label class="only-christmas">Minutes per scene <input type="number" name="sceneMinutes" min="1" max="240"></label>
+      <label>Minutes between colour changes <input type="number" name="chapterMinutes" min="1" max="240"></label>
       <button>💾 Save</button>
     </form>
     <label class="token">Control token <input id="token" type="password" placeholder="only if CONTROL_TOKEN is set"></label>

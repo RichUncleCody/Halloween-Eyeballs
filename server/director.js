@@ -24,6 +24,9 @@ export const DEFAULT_CONFIG = {
   quirkMean: 45,         // average seconds between quirks
   chapterMinutes: 15,    // average minutes between palette changes
   disabled: [],          // special/quirk ids the auto-director must skip
+  scene: 'auto',         // Christmas: a scene id, or 'auto' to rotate
+  sceneMinutes: 10,      // Christmas: average minutes per scene
+  lights: 'auto',        // Christmas: light colours, or 'auto' to rotate
 };
 
 export class Director {
@@ -33,6 +36,7 @@ export class Director {
     this.now = now;
     this.onConfig = onConfig || (() => {});
     this.config = { ...DEFAULT_CONFIG, ...config };
+    this.catalog = { specials: SPECIALS, specialMap: SPECIAL_MAP, quirks: QUIRKS, quirkMap: QUIRK_MAP, messages: MESSAGES };
     this.timers = new Set();
     this.started = false;
     this.startedAt = now();
@@ -486,7 +490,7 @@ export class Director {
 
   pickSpecial() {
     const now = this.now();
-    const pool = SPECIALS.filter((s) => this.isEnabled(s.id));
+    const pool = this.catalog.specials.filter((s) => this.isEnabled(s.id));
     if (!pool.length) return null;
     const avoid = new Set(this.recent.slice(0, Math.min(10, pool.length - 1)));
     const candidates = pool.filter((s) => !avoid.has(s.id));
@@ -498,14 +502,14 @@ export class Director {
   }
 
   pickMessage() {
-    return this.weighted(MESSAGES, (m) => m.weight).words;
+    return this.weighted(this.catalog.messages, (m) => m.weight).words;
   }
 
-  runSpecial(id, params = {}, { manual = false } = {}) {
-    const def = SPECIAL_MAP[id];
+  runSpecial(id, params = {}, { manual = false, delay = 0 } = {}) {
+    const def = this.catalog.specialMap[id];
     if (!def) throw new Error(`unknown special: ${id}`);
     const now = this.now();
-    const at = now + LEAD_MS;
+    const at = now + LEAD_MS + delay;
     // Anything already playing fades out quickly.
     this.endFx(at, (f) => true);
     const p = { ...params };
@@ -552,18 +556,18 @@ export class Director {
 
   // --------------------------------------------------------------- quirks
   pickQuirk() {
-    const pool = QUIRKS.filter((q) => this.isEnabled(q.id) && !this.recentQuirks.slice(0, 4).includes(q.id));
+    const pool = this.catalog.quirks.filter((q) => this.isEnabled(q.id) && !this.recentQuirks.slice(0, 4).includes(q.id));
     if (!pool.length) return null;
     return this.weighted(pool, (q) => q.weight);
   }
 
-  runQuirk(id, params = {}, { manual = false } = {}) {
-    const def = QUIRK_MAP[id];
+  runQuirk(id, params = {}, { manual = false, delay = 0 } = {}) {
+    const def = this.catalog.quirkMap[id];
     if (!def) throw new Error(`unknown quirk: ${id}`);
     const now = this.now();
-    const at = now + LEAD_MS;
+    const at = now + LEAD_MS + delay;
     let dur = def.dur;
-    if (def.kind === 'fx') {
+    if (def.kind !== 'server') {
       const fx = {
         type: 'fx', kind: 'quirk', id, key: `q${++this.fxSeq}`, at, dur,
         seed: Math.floor(this.random() * 2 ** 31), params: { eye: params.eye || this.pick(EYES), ...params },
@@ -647,6 +651,9 @@ export class Director {
     if (Number(patch.specialMean) > 0) c.specialMean = Math.max(20, Math.min(7200, Number(patch.specialMean)));
     if (Number(patch.quirkMean) > 0) c.quirkMean = Math.max(5, Math.min(3600, Number(patch.quirkMean)));
     if (Number(patch.chapterMinutes) > 0) c.chapterMinutes = Math.max(1, Math.min(240, Number(patch.chapterMinutes)));
+    if (Number(patch.sceneMinutes) > 0) c.sceneMinutes = Math.max(1, Math.min(240, Number(patch.sceneMinutes)));
+    if (typeof patch.scene === 'string') c.scene = patch.scene;
+    if (typeof patch.lights === 'string') c.lights = patch.lights;
     if (Array.isArray(patch.disabled)) c.disabled = patch.disabled.filter((x) => typeof x === 'string');
     const now = this.now();
     if (c.specialMean !== this.config.specialMean) {

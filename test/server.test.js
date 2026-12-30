@@ -100,3 +100,38 @@ test('look, mood, palette, config, sleep/wake', async () => {
   assert.equal((await (await fetch(`${base}/api/state`)).json()).asleep, true);
   assert.equal((await post('/api/wake')).status, 200);
 });
+
+const call = async (p, body, method = 'POST') => {
+  const r = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}) });
+  return { status: r.status, body: await r.json() };
+};
+const page = async () => (await fetch(`${base}/C`)).text();
+
+test('switching to Christmas serves its page, artwork and events', async () => {
+  assert.equal((await call('/api/lights', { lights: 'classic' })).status, 409);
+  assert.equal((await call('/api/theme', { theme: 'nope' })).status, 400);
+  assert.equal((await call('/api/theme', { theme: 'christmas' })).status, 200);
+  assert.match(await page(), /js\/xmas\/main\.js/);
+  for (const p of ['/js/xmas/main.js', '/js/xmas/elephant.js', '/shared/christmas.js', '/shared/layout.js', '/css/christmas.css', '/art/village-a.webp', '/art/room.json', '/art/sprites/giftbox.webp', '/art/sprites/elephant_walk.json']) {
+    assert.equal((await fetch(base + p)).status, 200, p);
+  }
+  assert.equal((await call('/api/trigger/santa')).status, 200);
+  assert.equal((await call('/api/look', { x: 0, y: 0, z: 4 })).status, 409);
+  assert.equal((await call('/api/layout', { layout: { screens: { C: { diag: 77 } } } })).body.layout.screens.C.diag, 77);
+  const s = (await call('/api/state', null, 'GET')).body;
+  assert.equal(s.theme, 'christmas'); assert.equal(s.layout.screens.C.diag, 77);
+});
+
+test('White Elephant: names, webhook draw, no double draws, and back to the eyes', async () => {
+  await call('/api/theme', { theme: 'halloween' });
+  assert.doesNotMatch(await page(), /xmas/);
+  assert.equal((await call('/hook/draw')).status, 409, 'no names yet');
+  assert.equal((await call('/api/elephant/names', { names: ['Ann', 'Bob'] })).body.elephant.left, 2);
+  const d = await call('/hook/draw', null, 'GET');
+  assert.equal(d.status, 200); assert.ok(['Ann', 'Bob'].includes(d.body.name)); assert.equal(d.body.left, 1);
+  assert.match(await page(), /js\/xmas\/main\.js/, 'the draw is staged whatever the theme');
+  assert.equal((await call('/hook/draw')).status, 409, 'one at a time');
+  assert.equal((await call('/api/trigger/random')).status, 409);
+  await call('/api/elephant/exit');
+  assert.doesNotMatch(await page(), /xmas/);
+});

@@ -3,27 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Halloween Eyeballs · wall preview</title>
+<title>Wall preview</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
   html, body { margin: 0; height: 100%; background: #050505; overflow: hidden; }
   .wall { display: flex; gap: 1vw; align-items: center; justify-content: center; height: 100%; }
   iframe { flex: none; width: min(31.6vw, calc(96vh * 16 / 9)); aspect-ratio: 16 / 9; border: 0; background: #000; border-radius: 4px; box-shadow: 0 0 0 4px #161616, 0 10px 40px rgba(0,0,0,0.7); }
+  .wall.real { display: block; position: relative; }
+  .wall.real iframe { position: absolute; aspect-ratio: auto; }
 </style>
 </head>
 <body>
 <div class="wall" id="wall"></div>
-<script>
-  // Shows all three eyes side by side, e.g. for testing on one monitor.
-  // Any query parameters are passed on to each eye (try ?fx=bats&offline=1).
-  const qs = new URLSearchParams(location.search);
+<script type="module">
+  // Shows all three screens on one monitor: side by side for Halloween, or
+  // placed as they really hang for Christmas and White Elephant.
+  // Any query parameters are passed on to each screen (try ?fx=bats&offline=1).
+  import { rectOf, normalizeLayout } from '/shared/layout.js';
+  const qs = new URLSearchParams(location.search), wall = document.getElementById('wall');
   if (!qs.has('full')) qs.set('preview', '1');
+  const frames = {};
   for (const pos of ['L', 'C', 'R']) {
-    const f = document.createElement('iframe');
+    const f = frames[pos] = document.createElement('iframe');
     f.src = `/${pos}?${qs}`;
-    f.title = `${pos} eye`;
-    document.getElementById('wall').appendChild(f);
+    f.title = `${pos} screen`;
+    wall.appendChild(f);
   }
+  let layout = null, stage = 'halloween';
+  function place() {
+    const real = stage === 'christmas' && layout;
+    wall.classList.toggle('real', !!real);
+    const rs = real && Object.fromEntries(Object.entries(layout.screens).map(([k, s]) => [k, rectOf(s)])), v = rs && Object.values(rs);
+    for (const pos in frames) {
+      const st = frames[pos].style;
+      if (!real) { st.cssText = ''; continue; }
+      const x0 = Math.min(...v.map((r) => r.x0)), x1 = Math.max(...v.map((r) => r.x1)), y0 = Math.min(...v.map((r) => r.y0)), y1 = Math.max(...v.map((r) => r.y1));
+      const k = Math.min(innerWidth * .97 / (x1 - x0), innerHeight * .95 / (y1 - y0)), r = rs[pos];
+      Object.assign(st, { left: `${innerWidth / 2 + (r.x0 - (x0 + x1) / 2) * k}px`, top: `${innerHeight / 2 + ((y0 + y1) / 2 - r.y1) * k}px`, width: `${r.w * k}px`, height: `${r.h * k}px` });
+    }
+  }
+  async function poll() {
+    try {
+      const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
+      layout = normalizeLayout(s.layout); stage = qs.get('theme') || (s.elephant.active ? 'christmas' : s.theme);
+      place();
+    } catch { /* server away: keep the last arrangement */ }
+  }
+  addEventListener('resize', place);
+  poll(); setInterval(poll, 2000);
 </script>
 </body>
 </html>
