@@ -1,4 +1,5 @@
-// The Yule log. The flames are drawn into a small texture of "heat" that the
+// The Yule log. Usually a filmed loop of real-looking flames on black (FireVideo);
+// Fire is the stand-in until it has loaded, or where it can't play. Its flames are drawn into a small texture of "heat" that the
 // stage colours: three rows of tongues of different heights, bent and torn by
 // noise that rises through them, so they flicker for ever without a loop.
 
@@ -70,5 +71,38 @@ export class Fire {
     gl.uniform1f(this.u.time, this.time); gl.uniform1f(this.u.power, power); gl.uniform1f(this.u.gust, this.gust);
     gl.uniform1f(this.u.lean, Math.sin(this.time * .37) * .12 + Math.sin(this.time * 1.13) * .08);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+}
+
+// A seamless loop of flames, added on top of the logs. Screens don't need to
+// agree on the frame: only one of them shows the fireplace.
+export class FireVideo {
+  constructor(gl, src = '/art/video/fire.webm') {
+    this.gl = gl; this.ready = false; this.seen = -1;
+    const v = this.video = document.createElement('video');
+    v.muted = v.loop = v.playsInline = true; v.preload = 'auto';
+    this.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.t);
+    for (const [k, q] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, q);
+    // As a blob, so looping never goes back to the server.
+    fetch(src).then((r) => { if (!r.ok) throw new Error(`${src}: ${r.status}`); return r.blob(); })
+      .then((b) => { v.src = URL.createObjectURL(b); return v.play(); }).catch((err) => console.info('filmed fire not available:', err.message));
+  }
+
+  // Uploads the current picture. Returns whether there is one to draw.
+  step({ gust = 0 } = {}) {
+    const v = this.video, gl = this.gl;
+    clearTimeout(this.idle);
+    this.idle = setTimeout(() => v.pause(), 1500);   // nobody is looking at the fire
+    if (v.paused && v.src) v.play().catch(() => {});
+    v.playbackRate = 1 + .3 * gust;
+    if (v.readyState >= 2 && v.currentTime !== this.seen) {
+      this.seen = v.currentTime;
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      this.ready = true;
+    }
+    return this.ready;
   }
 }

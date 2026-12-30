@@ -101,7 +101,8 @@ if __name__ == '__main__':
     bulbs = np.max([grey[g] for g in LIGHTS if g != 'l2'], 0) > .25
     z = np.asarray(Image.open(f'{d}/{s}-d.webp').convert('L'))
     far_off = nearest(z, al > .97) > 195
-    al2, _ = skyline(p, al, far_off, bulbs, max(6, w // 180))
+    indoors = al.mean() > .99                                 # a room has no skyline
+    al2 = al if indoors else skyline(p, al, far_off, bulbs, max(6, w // 180))[0]
     # the pixels along the edge lose the sky that shines through them
     solid = al2 > .97
     p = np.where((al2 > 0)[..., None], nearest(p, solid), p)
@@ -125,6 +126,16 @@ if __name__ == '__main__':
         room = np.clip(q / np.maximum(mean[lab], .02), .12, 2.2)
         m = cv2.GaussianBlur(pane.astype(np.float32), (0, 0), .8)
         grey['l1'] = grey['l1'] * (1 - m) + grey['l1'] * room * .62 * m
+    if indoors:
+        # small old highlights and the embers have nothing to do with the new surfaces
+        for g in LIGHTS:
+            hot = cv2.dilate((grey[g] > (.35 if g == 'l1' else .2)).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+            base = cv2.medianBlur(pack(nearest(grey[g], ~hot)), 31)
+            base = cube(cv2.GaussianBlur(base, (0, 0), 3))
+            grey[g] = np.where(hot & (g != 'l1'), np.maximum(grey[g], base), base)
+        old = cube(cv2.medianBlur(pack(lum(amb)), 31))
+        det = (lum(new) + .004) / (old + .004)
+        det = np.clip(det / np.maximum(blur(det, w // 60), 1e-3), .15, 2.6)
     for g in LIGHTS:
         x = nearest(grey[g], al > .97) if g in ('l1', 'l2') else grey[g]
         glow = np.clip((x - .45) / .3, 0, 1)                   # bulbs and panes glow by themselves
@@ -134,6 +145,7 @@ if __name__ == '__main__':
     # the colour of white (snow) in this light: lets lamplight show the colour of what it falls on
     v = lum(new)
     snow = np.median(new[(v > np.percentile(v[al2 > .97], 70)) & (al2 > .97)], 0)
+    if indoors: snow = np.ones(3, np.float32)                 # painted in neutral light
     lv = json.load(open(f'{d}/{s}-levels.json')); lv['white'] = [round(float(c), 4) for c in snow / lum(snow)]
     json.dump(lv, open(f'{out}/{s}-levels.json', 'w'))
     if os.path.abspath(out) != os.path.abspath(d):

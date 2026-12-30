@@ -3,7 +3,7 @@
 // fireplace can be dimmed, blinked and recoloured live. Characters are sprites
 // placed in scene inches with a depth, so they pass behind trees and houses.
 
-import { Fire } from './fire.js';
+import { Fire, FireVideo } from './fire.js';
 
 const FSQ = `#version 300 es
 in vec2 p; out vec2 uv; void main(){ uv = p*.5+.5; gl_Position = vec4(p,0.,1.); }`;
@@ -94,12 +94,17 @@ void main(){ vec4 c = texture(t,uv); if (c.a<.004) discard; vec3 l = pow(c.rgb,v
   l = mix(l*light, mixc, mixa); float a=c.a*alpha*v; o = vec4(l*a, a*(1.-add)); }`;
 
 // Fire: colours the simulated heat.
-const FIRE_FS = PRE + `in vec2 uv, w; out vec4 o; uniform sampler2D t, td; uniform vec4 crop; uniform float depth, alpha, time; uniform vec3 tint; uniform float tintA;
+const FIRE_FS = PRE + `in vec2 uv, w; out vec4 o; uniform sampler2D t, td; uniform vec4 crop; uniform float depth, alpha, time, vid; uniform vec3 tint; uniform float tintA;
 void main(){ float h = texture(t,uv).x; float x=clamp(h,0.,1.4);
   vec3 c = vec3(1.9,.50,.055)*smoothstep(.04,.8,x)*x*1.25 + vec3(1.1,.80,.26)*smoothstep(.55,1.3,x);
   float a = smoothstep(.03,.4,x);
   if (tintA>0.){ float l=dot(c,vec3(.4,.4,.2)); c=mix(c, tint*l*1.7+vec3(1.)*pow(max(0.,x-.6),2.)*1.5, tintA); }
+  if (vid>0.){ // filmed flames on black
+    vec3 f = pow(texture(t,uv).rgb, vec3(2.2)); f = max(f-.012,0.)*vid; x = max(f.r,max(f.g,f.b));
+    vec2 e = smoothstep(vec2(0.),vec2(.05),uv)*smoothstep(vec2(0.),vec2(.05),1.-uv); c = f*e.x*e.y; a = 1.;
+    if (tintA>0.) c = mix(c, tint*dot(c,vec3(.55,.45,.1))*1.5+vec3(1.)*pow(max(0.,x/vid-.55),2.)*1.6*vid, tintA); }
   vec2 q=(w-crop.xy)/(crop.zw-crop.xy); q.y=1.-q.y; float d=texture(td,q).r; float v=smoothstep(-.004,.006,d-depth);
+  if (vid>0.) { o = vec4(c*v*alpha, 0.); return; }
   v = mix(v,1.,.22); o = vec4(c*a*v*alpha, a*.55*v*alpha); }`;
 
 // Soft particles and confetti, instanced. Snow is computed in the vertex
@@ -182,6 +187,7 @@ export class Stage {
     gl.bindVertexArray(null);
     this.black = this.tex(new Uint8Array([255, 255, 255, 255]), 1, 1);
     try { this.fire = this.hdr ? new Fire(gl) : null; } catch (err) { console.warn('fire simulation unavailable', err); this.fire = null; }
+    this.film = new FireVideo(gl);
   }
 
   tex(src, w, h, mip = false, grey = false) {
@@ -351,10 +357,11 @@ export class Stage {
     const main = wipe < 0.5 && old ? old : cur || old, mainId = main === cur ? scene : prev;
     const room = this.scenes.room?.ready && (scene === 'room' || (old && prev === 'room')) ? this.scenes.room : null;
     let op = null;
-    if (room && this.fire) {
+    let film = false;
+    if (room) {
       op = room.meta.opening;
       if (op[2] + 3 < view[0] || op[0] - 3 > view[2] || op[3] < view[1] || op[1] > view[3]) op = null;
-      else { gl.bindVertexArray(this.tri); this.fire.step(dt, { power: env.firePower, gust: env.fireGust }); }
+      else if (!(film = this.film.step({ gust: env.fireGust }))) { if (this.fire) { gl.bindVertexArray(this.tri); this.fire.step(dt, { power: env.firePower, gust: env.fireGust }); } else op = null; }
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.rt.f); gl.viewport(0, 0, this.rt.w, this.rt.h);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -363,10 +370,12 @@ export class Stage {
     if (cur) this.drawScene(cur, scene, env, view, time, old && wipe < 1 ? wipe : -1, dir);
     if (op && mainId === 'room') {
       const u = this.use('fire'); gl.bindVertexArray(this.quad);
-      this.bind(u.t, 0, this.fire.heat[0].t); this.bind(u.td, 1, room.tex[3]);
-      const w = (op[2] - op[0]) * .98, h = (op[3] - op[1]) * 1.12;
-      gl.uniform4f(u.box, (op[0] + op[2]) / 2, op[1] + h / 2 + 1.0, w, h); gl.uniform4fv(u.view, view); gl.uniform4f(u.frame, 0, 0, 1, 1); gl.uniform2f(u.rotv, 1, 0);
-      gl.uniform4fv(u.crop, room.crop); gl.uniform1f(u.depth, room.meta.fire[3] - .012); gl.uniform1f(u.alpha, wipe < 1 && old ? (mainId === scene ? wipe * 2 - 1 : 1 - wipe * 2) : 1); gl.uniform1f(u.time, time);
+      this.bind(u.t, 0, film ? this.film.t : this.fire.heat[0].t); this.bind(u.td, 1, room.tex[3]);
+      let w = (op[2] - op[0]) * .98, h = (op[3] - op[1]) * 1.12, y = op[1] + 1;
+      if (film) { w = 25; h = 17.6 * (.55 + .45 * env.firePower); y = op[1] + 1.1 + (17.6 - h) * .18; }
+      gl.uniform1f(u.vid, film ? .8 * env.firePower : 0);
+      gl.uniform4f(u.box, (op[0] + op[2]) / 2, y + h / 2, w, h); gl.uniform4fv(u.view, view); gl.uniform4f(u.frame, 0, 0, 1, 1); gl.uniform2f(u.rotv, 1, 0);
+      gl.uniform4fv(u.crop, room.crop); gl.uniform1f(u.depth, film ? op[4] + .002 : room.meta.fire[3] - .012); gl.uniform1f(u.alpha, wipe < 1 && old ? (mainId === scene ? wipe * 2 - 1 : 1 - wipe * 2) : 1); gl.uniform1f(u.time, time);
       gl.uniform3fv(u.tint, env.fireTint); gl.uniform1f(u.tintA, env.fireTintA);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
