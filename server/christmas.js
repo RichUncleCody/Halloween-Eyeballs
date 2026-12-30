@@ -102,7 +102,7 @@ export class ChristmasDirector extends Director {
   // Asked for by hand in the wrong place? Go there first, then play it.
   ensureScene(def) {
     if (allowedIn(def, this.scene)) return 0;
-    this.setScene(def.scenes === 'out' ? this.pick(['village', 'forest']) : def.scenes);
+    this.setScene(def.scenes === 'out' ? this.pick(SCENES.filter((s) => s.outdoors).map((s) => s.id)) : def.scenes);
     return SCENE_FADE - 600;
   }
 

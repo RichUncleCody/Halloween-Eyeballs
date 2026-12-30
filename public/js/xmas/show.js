@@ -36,7 +36,7 @@ export class Show {
     const f2 = .88 + .12 * noise1(t * 5, 9) + .06 * noise1(t * 13, 11);
     const fire = env.fireTintA ? [1.25, .56, .19].map((v, i) => lerp(v, env.fireTint[i] * .9, env.fireTintA)) : [1.25, .56, .19];
     const out = { amb: mul([.40, .44, .52], a), l1: mul([1.05, .50, .15], env.l1K), l2: mul([1.0, .60, .24], env.l2K) };
-    env.lit = { village: out, forest: out, room: { amb: mul([.36, .28, .25], a), l1: mul(fire, env.l1K * flick * env.firePower), l2: mul([1.0, .56, .2], env.l2K * f2) } };
+    env.lit = { village: out, forest: out, market: out, room: { amb: mul([.36, .28, .25], a), l1: mul(fire, env.l1K * flick * env.firePower), l2: mul([1.0, .56, .2], env.l2K * f2) } };
     const w = this.world;
     w.light = w.outdoors ? [.46 * a + .10, .50 * a + .09, .68 * a + .10].map((v, i) => v + env.flash[i] * .3) : [.80, .50, .30].map((v, i) => v * (.35 + .65 * env.l1K * flick) * (env.fireTintA ? lerp(1, .5 + env.fireTint[i], env.fireTintA * .7) : 1));
   }

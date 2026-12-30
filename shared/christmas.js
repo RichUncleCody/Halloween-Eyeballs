@@ -5,6 +5,7 @@ export const SCENES = [
   { id: 'village', title: 'Snowy Village',   emoji: '🏘️', weight: 1.4, outdoors: true },
   { id: 'room',    title: 'Yule Log',        emoji: '🪵', weight: 1.2, outdoors: false },
   { id: 'forest',  title: 'Reindeer Forest', emoji: '🌲', weight: 0.9, outdoors: true },
+  { id: 'market',  title: 'Christmas Market', emoji: '🎠', weight: 1.2, outdoors: true },
 ];
 export const SCENE_MAP = Object.fromEntries(SCENES.map((s) => [s.id, s]));
 

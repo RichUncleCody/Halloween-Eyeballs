@@ -3,7 +3,7 @@
 // fireplace can be dimmed, blinked and recoloured live. Characters are sprites
 // placed in scene inches with a depth, so they pass behind trees and houses.
 
-import { Fire, FireVideo } from './fire.js';
+import { Fire, Film } from './fire.js';
 
 const FSQ = `#version 300 es
 in vec2 p; out vec2 uv; void main(){ uv = p*.5+.5; gl_Position = vec4(p,0.,1.); }`;
@@ -22,7 +22,7 @@ const LAYERS = ['a', 'l1', 'red', 'd', 'green', 'blue', 'gold', 'l2'];
 const SCENE_FS = PRE + `in vec2 uv; out vec4 o;
 uniform sampler2D ta, t1, tr, td, tg, tb, ty, t2; uniform vec4 view, crop; uniform float time, opacity, dirWipe, wipe;
 uniform vec3 ambC, l1C, l2C, c0, c1, c2, c3, flash, white; uniform vec4 levels; uniform vec3 levels2;
-uniform float aurora, fog, outdoors, sparkle, chase, chaseAmt, moonR, starAmt; uniform vec2 moon; uniform vec4 fireAt;
+uniform float aurora, fog, outdoors, sparkle, chase, chaseAmt, moonR, starAmt; uniform vec2 moon; uniform vec4 nap; uniform float breath;
 ` + NOISE + `
 vec3 sky(vec2 p){
   float h = clamp((p.y+8.)/28.,0.,1.);
@@ -54,7 +54,10 @@ void main(){
   float edge = opacity;
   if (wipe>=0.){ float a = (p.x*dirWipe+76.)/152.; edge = smoothstep(0.,.16, wipe*1.32-.08-a+ .07*(fb(p*.35+time*.2)-.5)); }
   if (edge<=0.) { o=vec4(0.); return; }
-  vec2 q = (p-crop.xy)/(crop.zw-crop.xy); q.y=1.-q.y;
+  vec2 at = p;
+  if (nap.z>0.){ // the sleeping cat breathes: its back rises, the basket stays put
+    vec2 e = (p-nap.xy)/nap.zw; float m = smoothstep(1.,.1,length(e)); at.y -= breath*m*smoothstep(-.9,.1,e.y); at.x -= breath*.35*e.x*m; }
+  vec2 q = (at-crop.xy)/(crop.zw-crop.xy); q.y=1.-q.y;
   vec4 A = texture(ta,q); float d=texture(td,q).r;
   vec3 amb = A.rgb*A.rgb*A.rgb*levels.x;
   float l1r=texture(t1,q).r, l1=l1r, l2=texture(t2,q).r; vec4 s = vec4(texture(tr,q).r,texture(tg,q).r,texture(tb,q).r,texture(ty,q).r);
@@ -109,6 +112,11 @@ void main(){ float h = texture(t,uv).x; float x=clamp(h,0.,1.4);
 
 // Soft particles and confetti, instanced. Snow is computed in the vertex
 // shader from an index and the clock, so every screen draws the same storm.
+// A filmed piece of the scene (the turning carousel) laid over its painted self.
+// It was filmed with the lights on, so it fades out along with them.
+const FILM_FS = PRE + `in vec2 uv, w; out vec4 o; uniform sampler2D t, tm; uniform float alpha, gain; uniform vec3 tint;
+void main(){ vec3 f = texture(t,uv).rgb; f = -log(1.-min(pow(f, vec3(2.2)),.93)); float m = texture(tm,vec2(uv.x,1.-uv.y)).r*alpha; o = vec4(f*gain*tint*m, m); }`;
+
 const PART_VS = `#version 300 es
 in vec2 p; in vec4 a; in vec4 c; in vec4 e; uniform vec4 view; out vec2 q; out vec4 col; out vec2 w; flat out vec3 ex;
 void main(){ q=p*2.; col=c; ex=vec3(e.x,e.y,a.w); float s=sin(e.z), k=cos(e.z); vec2 z=p*a.z; z.x*=e.w; w=a.xy+vec2(z.x*k-z.y*s,z.x*s+z.y*k);
@@ -175,7 +183,7 @@ export class Stage {
       const u = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
       return { p, u };
     };
-    this.pr = { scene: mk(FSQ, SCENE_FS), spr: mk(SPR_VS, SPR_FS), fire: mk(SPR_VS, FIRE_FS), part: mk(PART_VS, PART_FS), snow: mk(SNOW_VS, SNOW_FS), down: mk(FSQ, DOWN_FS), up: mk(FSQ, UP_FS), post: mk(FSQ, POST_FS) };
+    this.pr = { scene: mk(FSQ, SCENE_FS), spr: mk(SPR_VS, SPR_FS), fire: mk(SPR_VS, FIRE_FS), film: mk(SPR_VS, FILM_FS), part: mk(PART_VS, PART_FS), snow: mk(SNOW_VS, SNOW_FS), down: mk(FSQ, DOWN_FS), up: mk(FSQ, UP_FS), post: mk(FSQ, POST_FS) };
     const vao = (data) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); return v; };
     this.tri = vao([-1, -1, 3, -1, -1, 3]);
     const quad = [-.5, -.5, .5, -.5, -.5, .5, .5, .5];
@@ -187,7 +195,7 @@ export class Stage {
     gl.bindVertexArray(null);
     this.black = this.tex(new Uint8Array([255, 255, 255, 255]), 1, 1);
     try { this.fire = this.hdr ? new Fire(gl) : null; } catch (err) { console.warn('fire simulation unavailable', err); this.fire = null; }
-    this.film = new FireVideo(gl);
+    this.film = new Film(gl, '/art/video/fire.webm');
   }
 
   tex(src, w, h, mip = false, grey = false) {
@@ -222,7 +230,13 @@ export class Stage {
         const t = this.tex(cut, 0, 0, false, k !== 'a'); cut.close();
         return { t, crop: [pano.x0 + x0 / sx, pano.y1 - y1 / sy, pano.x0 + x1 / sx, pano.y1 - y0 / sy] };
       }));
+      entry.films = await Promise.all((meta.films || []).filter((f) => f.box[0] < view.x1 && f.box[2] > view.x0 && f.box[1] < view.y1 && f.box[3] > view.y0).map(async (f) => {
+        const bmp = await createImageBitmap(await (await fetch(`/art/video/${f.id}-mask.webp`)).blob());
+        const mask = this.tex(bmp, 0, 0, false, true); bmp.close();
+        return { ...f, mask, film: new Film(gl, `/art/video/${f.id}.webm`) };
+      }));
       if (old?.tex) for (const t of old.tex) gl.deleteTexture(t);
+      if (old?.films) for (const f of old.films) { f.film.free(); gl.deleteTexture(f.mask); }
       Object.assign(entry, { tex: texs.map((x) => x.t), crop: texs[0].crop, meta, levels, ready: true });
       return entry;
     })();
@@ -235,6 +249,7 @@ export class Stage {
     const s = this.scenes[id];
     if (!s?.ready) return;
     for (const t of s.tex) this.gl.deleteTexture(t);
+    for (const f of s.films) { f.film.free(); this.gl.deleteTexture(f.mask); }
     delete this.scenes[id];
   }
 
@@ -325,7 +340,9 @@ export class Stage {
       if (cx + rad < view[0] || cx - rad > view[2] || cy + rad < view[1] || cy - rad > view[3]) continue;
       if (!u) { u = this.use('spr'); gl.bindVertexArray(this.quad); gl.uniform4fv(u.view, view); gl.uniform4fv(u.crop, sc?.crop || [0, 0, 1, 1]); this.bind(u.td, 1, sc ? sc.tex[3] : this.black); }
       this.bind(u.t, 0, s.t);
-      const f = ((Math.floor(c.frame) % m.n) + m.n) % m.n, fx = f % m.cols, fy = Math.floor(f / m.cols), fw = 1 / m.cols, fh = 1 / m.rows, e = 0.5 / s.W, e2 = 0.5 / s.H;
+      // Effects count in `per` frames a cycle; filmed characters have more in-between ones.
+      const per = m.per || m.n, at = m.once ? Math.max(0, Math.min(1, c.frame / (per - 1))) * (m.n - 1) : c.frame * m.n / per;
+      const f = ((Math.floor(at) % m.n) + m.n) % m.n, fx = f % m.cols, fy = Math.floor(f / m.cols), fw = 1 / m.cols, fh = 1 / m.rows, e = 0.5 / s.W, e2 = 0.5 / s.H;
       const u0 = fx * fw + e, u1 = (fx + 1) * fw - e, v0 = fy * fh + e2, v1 = (fy + 1) * fh - e2;
       gl.uniform4f(u.frame, c.flip ? u1 : u0, v1, c.flip ? u0 : u1, v0);
       gl.uniform4f(u.box, cx, cy, w, h); gl.uniform2f(u.rotv, k, q);
@@ -344,6 +361,10 @@ export class Stage {
     gl.uniform4fv(u.view, view); gl.uniform4fv(u.crop, sc.crop); gl.uniform1f(u.time, time); gl.uniform1f(u.opacity, 1); gl.uniform1f(u.wipe, wipe); gl.uniform1f(u.dirWipe, dir);
     gl.uniform3fv(u.ambC, lit.amb); gl.uniform3fv(u.l1C, lit.l1); gl.uniform3fv(u.l2C, lit.l2);
     [0, 1, 2, 3].forEach((i) => gl.uniform3fv(u[`c${i}`], mul(L[i], on[i] * env.strings)));
+    { // about eleven breaths a minute, in faster than out
+      const b = (time / 5.4) % 1; gl.uniform4fv(u.nap, sc.meta.nap || [0, 0, 0, 0]);
+      gl.uniform1f(u.breath, .2 * (b < .38 ? .5 - .5 * Math.cos(b / .38 * Math.PI) : .5 + .5 * Math.cos((b - .38) / .62 * Math.PI)));
+    }
     gl.uniform4f(u.levels, 1, 1, 1, 1); gl.uniform3fv(u.flash, env.flash); gl.uniform3fv(u.white, sc.levels.white || [0, 0, 0]);
     gl.uniform1f(u.aurora, env.aurora); gl.uniform1f(u.fog, env.fog); gl.uniform1f(u.outdoors, id === 'room' ? 0 : 1); gl.uniform1f(u.sparkle, env.sparkle);
     gl.uniform1f(u.chase, env.chase); gl.uniform1f(u.chaseAmt, env.chaseAmt); gl.uniform2fv(u.moon, env.moon); gl.uniform1f(u.moonR, env.moonR); gl.uniform1f(u.starAmt, 1 - env.fog * .75);
@@ -368,6 +389,14 @@ export class Stage {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (old && wipe < 1) this.drawScene(old, prev, env, view, time, -1, dir);
     if (cur) this.drawScene(cur, scene, env, view, time, old && wipe < 1 ? wipe : -1, dir);
+    if (cur && !(old && wipe < 1)) for (const f of cur.films) {
+      const on = Math.min(1, env.l2K) * Math.min(1, env.strings * (env.on[0] + env.on[1] + env.on[2] + env.on[3]) / 4 * 1.3);
+      if (!f.film.step() || on < .02) continue;
+      const [x0, y0, x1, y1] = f.box, u = this.use('film'); gl.bindVertexArray(this.quad);
+      this.bind(u.t, 0, f.film.t); this.bind(u.tm, 1, f.mask);
+      gl.uniform4f(u.box, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0); gl.uniform4fv(u.view, view); gl.uniform4f(u.frame, 0, 0, 1, 1); gl.uniform2f(u.rotv, 1, 0);
+      gl.uniform1f(u.alpha, on); gl.uniform1f(u.gain, f.gain || .6); gl.uniform3fv(u.tint, f.tint || [1, 1, 1]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
     if (op && mainId === 'room') {
       const u = this.use('fire'); gl.bindVertexArray(this.quad);
       this.bind(u.t, 0, film ? this.film.t : this.fire.heat[0].t); this.bind(u.td, 1, room.tex[3]);

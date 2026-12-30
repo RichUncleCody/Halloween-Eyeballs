@@ -1,4 +1,4 @@
-// The Yule log. Usually a filmed loop of real-looking flames on black (FireVideo);
+// The Yule log. Usually a filmed loop of real-looking flames on black (Film);
 // Fire is the stand-in until it has loaded, or where it can't play. Its flames are drawn into a small texture of "heat" that the
 // stage colours: three rows of tongues of different heights, bent and torn by
 // noise that rises through them, so they flicker for ever without a loop.
@@ -74,10 +74,10 @@ export class Fire {
   }
 }
 
-// A seamless loop of flames, added on top of the logs. Screens don't need to
-// agree on the frame: only one of them shows the fireplace.
-export class FireVideo {
-  constructor(gl, src = '/art/video/fire.webm') {
+// A seamless video loop as a texture: the flames, or the market's carousel.
+// Screens don't need to agree on the frame, because only one of them shows it.
+export class Film {
+  constructor(gl, src) {
     this.gl = gl; this.ready = false; this.seen = -1;
     const v = this.video = document.createElement('video');
     v.muted = v.loop = v.playsInline = true; v.preload = 'auto';
@@ -85,14 +85,14 @@ export class FireVideo {
     for (const [k, q] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, q);
     // As a blob, so looping never goes back to the server.
     fetch(src).then((r) => { if (!r.ok) throw new Error(`${src}: ${r.status}`); return r.blob(); })
-      .then((b) => { v.src = URL.createObjectURL(b); return v.play(); }).catch((err) => console.info('filmed fire not available:', err.message));
+      .then((b) => { v.src = URL.createObjectURL(b); return v.play(); }).catch((err) => console.info('film not available:', err.message));
   }
 
   // Uploads the current picture. Returns whether there is one to draw.
   step({ gust = 0 } = {}) {
     const v = this.video, gl = this.gl;
     clearTimeout(this.idle);
-    this.idle = setTimeout(() => v.pause(), 1500);   // nobody is looking at the fire
+    this.idle = setTimeout(() => v.pause(), 1500);   // nobody is looking
     if (v.paused && v.src) v.play().catch(() => {});
     v.playbackRate = 1 + .3 * gust;
     if (v.readyState >= 2 && v.currentTime !== this.seen) {
@@ -105,4 +105,6 @@ export class FireVideo {
     }
     return this.ready;
   }
+
+  free() { clearTimeout(this.idle); this.video.pause(); URL.revokeObjectURL(this.video.src); this.gl.deleteTexture(this.t); }
 }

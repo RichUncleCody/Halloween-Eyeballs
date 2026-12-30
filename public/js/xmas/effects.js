@@ -84,7 +84,7 @@ function parade(name, { n, gap, h, speed, stride, fps = 0, bounce = 0, midScale 
       for (let i = 0; i < n; i++) {
         const d = t * v - i * gap - 6, x = dir > 0 ? x0 + d : x1 - d;
         if (d < -8 || x < x0 - 12 || x > x1 + 12) continue;
-        walker(S, W, name, x, h * hs[i], fps ? t * fps + i * 3 : cyc(d, stride * h) * (S.sprite(name).meta?.n || 1) + i, { flip: dir < 0, dy: bounce * Math.abs(Math.sin(t * 6 + i)), midScale });
+        walker(S, W, name, x, h * hs[i], fps ? t * fps + i * 3 : cyc(d, stride * h) * (S.sprite(name).meta?.per || S.sprite(name).meta?.n || 1) + i, { flip: dir < 0, dy: bounce * Math.abs(Math.sin(t * 6 + i)), midScale });
       }
     } };
   };
