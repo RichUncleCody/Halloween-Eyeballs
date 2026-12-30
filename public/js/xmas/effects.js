@@ -179,9 +179,9 @@ export const EFFECTS = {
           if (a.lookT && t > a.look && t < leave - .8) { name = 'deer_look'; fr = Math.min(7, Math.max(0, Math.min((t - a.look) * 14, (leave - .8 - t) * 14))); } else { name = 'deer_graze'; const g = Math.min(u - t1, (a.lookT ? a.look : leave) - t); fr = clamp(g * 6, 0, 7) - (g > 1.6 ? Math.max(0, Math.sin(t * 1.4 + a.k * 9)) * 1.4 : 0); }
         } else { const q = t - leave; x = target + dir * v * 1.15 * q; fr = q * v * 1.15 / (h * .45) * 12; if ((x - to) * dir > 0) continue; }
         const l = W.lane(x), m = S.sprite(name).meta; if (!m) continue;
-        const y = a.side ? l.y : l.y - (a.h - .97) * 9;
-        S.draw(name, fr, x, y, h / 2.58, { flip: dir < 0, depth: l.depth - .004, light: W.light });
-        glow(S, x, y + .1, h * .9, [.01, .015, .04], .28, { add: 0, depth: l.depth, rot: PI / 2, sq: .12 });
+        const y = a.side ? l.y : l.y - (a.h - .97) * 9 - (W.scene === 'forest' ? C.h * .085 : 0); // in the forest, on this side of the lake
+        S.draw(name, fr, x, y, h / 2.58, { flip: dir < 0, depth: a.side || W.scene !== 'forest' ? l.depth - .004 : l.depth - .12, light: W.light });
+        glow(S, x, y + .1, h * .9, [.01, .015, .04], .28, { add: 0, depth: a.side || W.scene !== 'forest' ? l.depth : l.depth - .12, rot: PI / 2, sq: .12 });
       }
     } };
   },
