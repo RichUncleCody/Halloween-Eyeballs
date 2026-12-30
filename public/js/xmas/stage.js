@@ -17,8 +17,10 @@ float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h
 float fb(vec2 p){ return vn(p)*.5+vn(p*2.03+3.)*.26+vn(p*4.1+7.)*.14+vn(p*8.3+1.)*.1; }
 `;
 
+// The files of a scene (see art/pack.py), in texture order.
+const LAYERS = ['a', 'l1', 'red', 'd', 'green', 'blue', 'gold', 'l2'];
 const SCENE_FS = PRE + `in vec2 uv; out vec4 o;
-uniform sampler2D ta, tb, tc, td; uniform vec4 view, crop; uniform float time, opacity, dirWipe, wipe;
+uniform sampler2D ta, t1, tr, td, tg, tb, ty, t2; uniform vec4 view, crop; uniform float time, opacity, dirWipe, wipe;
 uniform vec3 ambC, l1C, l2C, c0, c1, c2, c3, flash; uniform vec4 levels; uniform vec3 levels2;
 uniform float aurora, fog, outdoors, sparkle, chase, chaseAmt, moonR, starAmt; uniform vec2 moon; uniform vec4 fireAt;
 ` + NOISE + `
@@ -53,14 +55,15 @@ void main(){
   if (wipe>=0.){ float a = (p.x*dirWipe+76.)/152.; edge = smoothstep(0.,.16, wipe*1.32-.08-a+ .07*(fb(p*.35+time*.2)-.5)); }
   if (edge<=0.) { o=vec4(0.); return; }
   vec2 q = (p-crop.xy)/(crop.zw-crop.xy); q.y=1.-q.y;
-  vec4 A = texture(ta,q); vec3 B=texture(tb,q).rgb, C=texture(tc,q).rgb; float d=texture(td,q).r;
-  vec3 amb = A.rgb*A.rgb*levels.x; B*=B; C*=C;
-  float l1=B.r, l2=C.b; vec4 s = vec4(B.g,B.b,C.r,C.g);
+  vec4 A = texture(ta,q); float d=texture(td,q).r;
+  vec3 amb = A.rgb*A.rgb*A.rgb*levels.x;
+  float l1=texture(t1,q).r, l2=texture(t2,q).r; vec4 s = vec4(texture(tr,q).r,texture(tg,q).r,texture(tb,q).r,texture(ty,q).r);
+  l1*=l1*l1; l2*=l2*l2; s*=s*s;
   // bulbs shimmer a little on their own, and can chase along the wall
   float n = vn(p*2.6+vec2(0.,time*1.4));
   vec4 k = vec4(1.);
   if (chaseAmt>0.) k = mix(k, .10+1.7*pow(.5+.5*cos(vec4(0.,1.57,3.14,4.71)+p.x*.16-p.y*.08-chase), vec4(2.)), chaseAmt);
-  k *= 1.-sparkle*.75*smoothstep(.42,.62,n);
+  k *= 1.-sparkle*.75*smoothstep(.42,.62,n)*smoothstep(vec4(.30),vec4(.75),s); // only the bulbs, not what they light
   s *= k;
   vec3 col = amb*ambC + l1*l1C*levels.y + l2*l2C*levels.z + (s.x*c0+s.y*c1+s.z*c2+s.w*c3)*levels.w;
   col += amb*flash;
@@ -176,11 +179,11 @@ export class Stage {
     try { this.fire = this.hdr ? new Fire(gl) : null; } catch (err) { console.warn('fire simulation unavailable', err); this.fire = null; }
   }
 
-  tex(src, w, h, mip = false) {
+  tex(src, w, h, mip = false, grey = false) {
     const gl = this.gl, t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     if (w) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, grey ? gl.R8 : gl.RGBA, grey ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, src);
     if (mip) gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     for (const [k, v] of [[gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -196,7 +199,7 @@ export class Stage {
     const entry = { key, ready: false };
     entry.promise = (async () => {
       const [meta, levels] = await Promise.all([`/art/${id}.json`, `/art/${id}-levels.json`].map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); }));
-      const texs = await Promise.all(['a', 'b', 'c', 'd'].map(async (k) => {
+      const texs = await Promise.all(LAYERS.map(async (k) => {
         const r = await fetch(`/art/${id}-${k}.webp`); if (!r.ok) throw new Error(`${id}-${k}: ${r.status}`);
         const full = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
         const m = 1, W = full.width, HH = full.height, sx = W / (pano.x1 - pano.x0), sy = HH / (pano.y1 - pano.y0);
@@ -205,7 +208,7 @@ export class Stage {
         const cut = await createImageBitmap(full, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
         full.close();
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        const t = this.tex(cut); cut.close();
+        const t = this.tex(cut, 0, 0, false, k !== 'a'); cut.close();
         return { t, crop: [pano.x0 + x0 / sx, pano.y1 - y1 / sy, pano.x0 + x1 / sx, pano.y1 - y0 / sy] };
       }));
       if (old?.tex) for (const t of old.tex) gl.deleteTexture(t);
@@ -325,7 +328,7 @@ export class Stage {
   drawScene(sc, id, env, view, time, wipe, dir) {
     const gl = this.gl, u = this.use('scene'), L = env.colors, on = env.on, lit = env.lit[id];
     gl.bindVertexArray(this.tri);
-    ['ta', 'tb', 'tc', 'td'].forEach((n, i) => this.bind(u[n], i, sc.tex[i]));
+    ['ta', 't1', 'tr', 'td', 'tg', 'tb', 'ty', 't2'].forEach((n, i) => this.bind(u[n], i, sc.tex[i]));
     const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
     gl.uniform4fv(u.view, view); gl.uniform4fv(u.crop, sc.crop); gl.uniform1f(u.time, time); gl.uniform1f(u.opacity, 1); gl.uniform1f(u.wipe, wipe); gl.uniform1f(u.dirWipe, dir);
     gl.uniform3fv(u.ambC, lit.amb); gl.uniform3fv(u.l1C, lit.l1); gl.uniform3fv(u.l2C, lit.l2);

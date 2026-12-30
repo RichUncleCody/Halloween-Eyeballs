@@ -3,10 +3,11 @@
   python pack.py <render.exr> <scene name> <out dir> [near far]
 
 a.webp : ambient light (RGB) + coverage (alpha, 0 = open sky)
-b.webp : light groups l1 / red / green   (one brightness per channel)
-c.webp : light groups blue / gold / l2
+l1, red, green, blue, gold, l2 .webp : brightness of each light group (grey)
 d.webp : depth (log encoded)
-All light is sqrt-encoded and normalised; the scales go to levels.json.
+Light is normalised and stored as its cube root, which keeps the shadows free
+of banding. The light groups are separate grey files because WebP stores colour
+at half resolution, which would smear one group into the next.
 """
 import sys, os, glob, json, ctypes as C
 import numpy as np, OpenEXR
@@ -63,7 +64,7 @@ if __name__ == '__main__':
     alpha = np.clip(ch['Combined'][..., 3].astype(np.float32), 0, 1)
     levels = {}
     den = {g: np.maximum(denoise(rgb(ch, 'Combined_' + g), alb, nrm), 0) for g in ['amb', 'l1', 'red', 'green', 'blue', 'gold', 'l2']}
-    q = lambda x: (np.clip(x, 0, 1) ** 0.5 * 255 + 0.5).astype(np.uint8)
+    q = lambda x: (np.clip(x, 0, 1) ** (1 / 3) * 255 + 0.5).astype(np.uint8)
 
     def norm(x, pct=99.7, gate=1e-4):
         v = x[x > gate]
@@ -73,14 +74,11 @@ if __name__ == '__main__':
     levels['amb'] = norm(a.max(-1), 99.8)
     A = np.dstack([q(a / levels['amb']), (alpha * 255 + .5).astype(np.uint8)])
     Image.fromarray(A, 'RGBA').save(f'{out}/{name}-a.webp', quality=88, method=5, alpha_quality=90, exact=True)
-    for f, gs in (('b', ['l1', 'red', 'green']), ('c', ['blue', 'gold', 'l2'])):
-        chs = []
-        for g in gs:
-            # luminance relative to the group's own (single) light colour
-            x = den[g].max(-1) / np.maximum(alpha, 1e-2)
-            levels[g] = norm(x, 99.6)
-            chs.append(q(x / levels[g]))
-        Image.fromarray(np.dstack(chs), 'RGB').save(f'{out}/{name}-{f}.webp', quality=90, method=5)
+    for g in ('l1', 'red', 'green', 'blue', 'gold', 'l2'):
+        # luminance relative to the group's own (single) light colour
+        x = den[g].max(-1) / np.maximum(alpha, 1e-2)
+        levels[g] = norm(x, 99.6)
+        Image.fromarray(q(x / levels[g]), 'L').save(f'{out}/{name}-{g}.webp', quality=88, method=5)
     z = ch['Depth.Z'].astype(np.float32)
     d = np.clip(np.log(np.maximum(z, 1e-3) / near) / np.log(far / near), 0, 1)
     d[z > 1e9] = 1

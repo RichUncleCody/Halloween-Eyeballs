@@ -112,7 +112,7 @@ test('switching to Christmas serves its page, artwork and events', async () => {
   assert.equal((await call('/api/theme', { theme: 'nope' })).status, 400);
   assert.equal((await call('/api/theme', { theme: 'christmas' })).status, 200);
   assert.match(await page(), /js\/xmas\/main\.js/);
-  for (const p of ['/js/xmas/main.js', '/js/xmas/elephant.js', '/shared/christmas.js', '/shared/layout.js', '/css/christmas.css', '/art/village-a.webp', '/art/room.json', '/art/sprites/giftbox.webp', '/art/sprites/elephant_walk.json']) {
+  for (const p of ['/js/xmas/main.js', '/js/xmas/elephant.js', '/shared/christmas.js', '/shared/layout.js', '/css/christmas.css', '/art/village-a.webp', '/art/village-l1.webp', '/art/room.json', '/art/sprites/giftbox.webp', '/art/sprites/elephant_walk.json']) {
     assert.equal((await fetch(base + p)).status, 200, p);
   }
   assert.equal((await call('/api/trigger/santa')).status, 200);
