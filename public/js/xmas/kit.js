@@ -89,7 +89,7 @@ export function team(S, W, t, at, s, { depth = -1, light = [1, 1, 1], mix = null
     if (!lead) S.draw('deer_fly', ph + 4, dx - dir * s * .28, dy + s * .22, s * .97, { ...o, rot: r, light: light.map((q) => q * .8) });
     S.draw('deer_fly', ph, dx, dy, s, { ...o, rot: r });
     if (lead) {
-      const a = r * dir, nx = dx + dir * s * 1.17 * Math.cos(r), ny = dy + s * 1.72 + dir * Math.sin(a) * s * 1.0;
+      const a = r * dir, nx = dx + dir * s * (1.35 * Math.cos(r) - 1.24 * Math.sin(r) * dir), ny = dy + s * (1.24 * Math.cos(r) + 1.35 * Math.sin(r) * dir);
       glow(S, nx, ny, s * 2.2, [1, .06, .03], .75 + .2 * Math.sin(t * 6), { depth }); glow(S, nx, ny, s * .32, [1, .5, .4], 1, { depth });
     }
   }

@@ -141,14 +141,14 @@ if __name__ == '__main__':
     Image.fromarray((z * 255 + .5).astype(np.uint8), 'L').save(f'{out}/{s}-d.webp', quality=92, method=5)
     json.dump({'white': [round(float(c), 4) for c in white]}, open(f'{out}/{s}-levels.json', 'w'))
 
-    # ---- where things are
+    # ---- where things are (the front lane, depth -1, passes in front of the stall and the carousel)
     p = lambda x, y, sc: [round(float(q), 4) for q in (*inch(x, y), sc, enc(110 / sc))]
     n, lab, st, cen = cv2.connectedComponentsWithStats(cv2.dilate((src['l1'] > 0).astype(np.uint8), np.ones((7, 7), np.uint8)))
     wins = [[*p(*cen[i], 1.2)[:2], 1.2, round(float(z[int(cen[i][1]), int(cen[i][0])]), 4), round(st[i][2] / W * 152, 3), round(st[i][3] / H * 56, 3)] for i in range(1, n) if st[i][2] > 22 and st[i][3] > 26 and st[i][4] > 500]
     at = lambda x, y, k: [*[round(float(q), 3) for q in inch(x * K, y * K)], k, round(float(z[int(y * K), int(x * K)]), 4)]
-    path = lambda y0, n=61: [[round(float(x), 3), y0, round((HORIZON - y0) * .237, 4), round(float(enc(110 / ((HORIZON - y0) * .237))), 4)] for x in np.linspace(-92, 92, n)]
+    path = lambda y0, front=False, n=61: [[round(float(x), 3), y0, round((HORIZON - y0) * .237, 4), -1 if front else round(float(enc(110 / ((HORIZON - y0) * .237))), 4)] for x in np.linspace(-92, 92, n)]
     meta = {'windows': wins, 'chimneys': [at(1412, 104, .9), at(1692, 14, 1.3), at(1095, 157, .7)], 'lamps': [at(400, 508, .55), at(263, 545, .55), at(1369, 414, .5), at(1548, 438, .5), at(1731, 449, .5)],
-            'stars': [at(935, 74, 1.1)], 'bulbs': [], 'paths': {'front': path(-31.6), 'train': path(-32.4), 'mid': path(-15.6), 'street': path(-11.5)}, 'near': NEAR, 'far': FAR, 'horizon': HORIZON}
+            'stars': [at(935, 74, 1.1)], 'bulbs': [], 'paths': {'front': path(-34.6, True), 'train': path(-35.2, True), 'mid': path(-15.6), 'street': path(-11.5)}, 'near': NEAR, 'far': FAR, 'horizon': HORIZON}
     # the turning carousel: a film of this part of the lit picture (888 x 848 of 2944 x 1088 pixels)
     k = 152 / 2944
     meta['films'] = [{'id': 'carousel', 'box': [round(2056 * k - 76, 3), -37, 76, round(19 - 240 / 1088 * 56, 3)], 'gain': .42}]

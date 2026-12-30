@@ -335,8 +335,8 @@ export const EFFECTS = {
     return { frame(t, S, env) {
       const w = api.env(t, 3, 3); env.dimAll(1 - .25 * w); env.strings *= 1 - .4 * w;
       const { L, C, R } = W.rects, goal = lerp(R.x0, R.x1, .42), start = W.bounds.x0 - 8, T = 17, q = clamp(t / T);
-      const h = (x) => (W.lane(x).mid ? C.h * .52 : L.h * .84);
-      const at = (x, name, fr, o) => { const m = S.sprite(name).meta, l = W.lane(x); if (m) S.draw(name, fr, x, l.y - (l.mid ? 0 : L.h * .12), h(x) / m.h, { light: W.light.map((v) => v * 1.1), ...o }); };
+      const h = (x) => (W.lane(x).mid ? C.h * .56 : L.h * 1.2); // a grown man: by the tree and the cat he is seen from the knees up, behind the presents and the basket
+      const at = (x, name, fr, o) => { const m = S.sprite(name).meta, l = W.lane(x); if (m) S.draw(name, fr, x, l.mid ? l.y : L.y0 - L.h * .26, h(x) / m.h, { light: W.light.map((v) => v * 1.1), depth: l.mid ? l.depth : .39, ...o }); };
       if (t < T) { const x = lerp(start, goal, q); at(x, 'santa_tiptoe', t * 11, {}); } else if (t < 24) {
         at(goal, 'santa_wave', t * 6, {});
         const r = makeRng(Math.floor(t * 12)); if (t < 21) for (let i = 0; i < 9; i++) { const u = (t * 1.3 + i / 9) % 1; S.dot(goal + Math.sin(i * 7) * 1.6 + (i % 3 - 1) * u, R.y0 + R.h * (.52 - u * .5), .22, .28, .13, .04, 1 - u, { shape: 3, add: 0 }); }
