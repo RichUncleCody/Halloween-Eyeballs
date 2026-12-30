@@ -94,3 +94,11 @@ button.tiny { font-size: 12px; padding: 1px 8px; border-radius: 6px; margin-left
 label.inline { display: inline-flex; gap: 6px; align-items: center; }
 main { grid-auto-flow: dense; }
 body.christmas #preview iframe { aspect-ratio: 142 / 50; }
+
+/* the scene picker: a picture of each scene, taken from the show itself */
+#scenes { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+#scenes > [data-scene=auto] { grid-column: 1 / -1; }
+body.christmas #scenes button.scene { aspect-ratio: 16 / 9; padding: 0; background-color: #12262d; background-size: cover; background-position: center; display: flex; align-items: flex-end; overflow: hidden; }
+.scene span { flex: 1; padding: 18px 10px 7px; text-align: left; font-weight: 600; color: #fff; background: linear-gradient(transparent, rgba(3, 10, 16, .88)); }
+
+a { color: var(--accent); }

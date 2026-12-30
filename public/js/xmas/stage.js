@@ -91,8 +91,10 @@ in vec2 p; uniform vec4 box; uniform vec4 view, frame; uniform vec2 rotv; out ve
 void main(){ vec2 c = p*box.zw; w = box.xy + vec2(c.x*rotv.x-c.y*rotv.y, c.x*rotv.y+c.y*rotv.x);
   uv = mix(frame.xy, frame.zw, p+vec2(.5)); 
   gl_Position = vec4((w-view.xy)/(view.zw-view.xy)*2.-1.,0.,1.); }`;
-const SPR_FS = PRE + `in vec2 uv, w; out vec4 o; uniform sampler2D t, td; uniform vec4 crop; uniform float depth, alpha, add; uniform vec3 light, mixc; uniform float mixa;
-void main(){ vec4 c = texture(t,uv); if (c.a<.004) discard; vec3 l = pow(c.rgb,vec3(2.2));
+const SPR_FS = PRE + `in vec2 uv, w; out vec4 o; uniform sampler2D t, td; uniform vec4 crop; uniform float depth, alpha, add; uniform vec3 light, mixc; uniform float mixa; uniform vec3 next;
+void main(){ vec4 c = texture(t,uv);
+  if (next.z>0.) { vec4 n = texture(t,uv+next.xy); float A = mix(c.a,n.a,next.z); c = vec4(mix(c.rgb*c.a,n.rgb*n.a,next.z)/max(A,.001),A); } // in between two filmed frames
+  if (c.a<.004) discard; vec3 l = pow(c.rgb,vec3(2.2));
   vec2 q=(w-crop.xy)/(crop.zw-crop.xy); q.y=1.-q.y; float d=texture(td,q).r; float v = depth<0.?1.:smoothstep(-.004,.004,d-depth);
   l = mix(l*light, mixc, mixa); float a=c.a*alpha*v; o = vec4(l*a, a*(1.-add)); }`;
 
@@ -341,10 +343,11 @@ export class Stage {
       if (!u) { u = this.use('spr'); gl.bindVertexArray(this.quad); gl.uniform4fv(u.view, view); gl.uniform4fv(u.crop, sc?.crop || [0, 0, 1, 1]); this.bind(u.td, 1, sc ? sc.tex[3] : this.black); }
       this.bind(u.t, 0, s.t);
       // Effects count in `per` frames a cycle; filmed characters have more in-between ones.
-      const per = m.per || m.n, at = m.once ? Math.max(0, Math.min(1, c.frame / (per - 1))) * (m.n - 1) : c.frame * m.n / per;
+      const per = m.per || m.n, at = m.once && per > 1 ? Math.max(0, Math.min(1, c.frame / (per - 1))) * (m.n - 1) : c.frame * m.n / per;
       const f = ((Math.floor(at) % m.n) + m.n) % m.n, fx = f % m.cols, fy = Math.floor(f / m.cols), fw = 1 / m.cols, fh = 1 / m.rows, e = 0.5 / s.W, e2 = 0.5 / s.H;
       const u0 = fx * fw + e, u1 = (fx + 1) * fw - e, v0 = fy * fh + e2, v1 = (fy + 1) * fh - e2;
       gl.uniform4f(u.frame, c.flip ? u1 : u0, v1, c.flip ? u0 : u1, v0);
+      const g = m.once ? Math.min(f + 1, m.n - 1) : (f + 1) % m.n; gl.uniform3f(u.next, (g % m.cols - fx) * fw, (Math.floor(g / m.cols) - fy) * fh, m.per ? at - Math.floor(at) : 0);
       gl.uniform4f(u.box, cx, cy, w, h); gl.uniform2f(u.rotv, k, q);
       gl.uniform1f(u.depth, c.depth); gl.uniform1f(u.alpha, c.alpha); gl.uniform1f(u.add, c.add); gl.uniform3fv(u.light, c.light);
       gl.uniform3fv(u.mixc, c.mix ? c.mix.slice(0, 3) : [0, 0, 0]); gl.uniform1f(u.mixa, c.mix ? c.mix[3] ?? 1 : 0);

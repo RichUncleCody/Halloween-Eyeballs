@@ -76,7 +76,7 @@ async function build() {
   const c = (v) => `rgb(${v.map((x) => Math.round(x * 255)).join(',')})`;
   if (xmas) {
     const auto = (key, title, items) => [el('button', { [`data-${key}`]: 'auto', onclick: () => post('/api/config', { [key]: 'auto' }) }, '🔁 Rotate'), ...items];
-    $('#scenes').replaceChildren(...auto('scene', 'Rotate', catalog.scenes.map((s) => el('button', { 'data-scene': s.id, onclick: () => post('/api/config', { scene: s.id }).then((r) => r && toast(`${s.emoji} ${s.title}`)) }, `${s.emoji} ${s.title}`))));
+    $('#scenes').replaceChildren(...auto('scene', 'Rotate', catalog.scenes.map((s) => el('button', { 'data-scene': s.id, class: 'scene', style: `background-image:url(/art/thumb-${s.id}.webp)`, onclick: () => post('/api/config', { scene: s.id }).then((r) => r && toast(`${s.emoji} ${s.title}`)) }, el('span', {}, s.title)))));
     $('#lights').replaceChildren(...auto('lights', 'Rotate', Object.entries(catalog.lights).map(([id, l]) => {
       const sw = el('span', { class: 'swatch' }); sw.style.background = `conic-gradient(${l.colors.map((x, i) => `${c(x)} ${i * 25}% ${i * 25 + 25}%`).join(',')})`;
       return el('button', { 'data-lights': id, onclick: () => post('/api/config', { lights: id }) }, sw, l.title);

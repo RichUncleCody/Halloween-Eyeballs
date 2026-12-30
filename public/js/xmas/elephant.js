@@ -58,14 +58,14 @@ export class ElephantStage {
     if (reveal && u < 1.2) env.flash = env.flash.map((v) => v + 2.2 * Math.exp(-u * 4));
     env.fireTint = GOLD; env.firePower = 1 + .4 * w;
 
-    const L = W.light.map((v) => clamp(v * 1.5 + .25, 0, 1.25)), box3 = [.95, .86, .80];
+    const L = W.light.map((v) => clamp(v * 1.2 + .16, 0, .88)), box3 = [.95, .86, .80];
     // the elephant
     const trumpet = run ? pulse(t, .5, .95, 2.3, 2.8) : reveal ? pulse(u, .05, .35, 3.2, 3.8) + pulse(u, 5, 5.3, 6.6, 7) : pulse(clock % 37, 20, 20.5, 22, 22.5);
-    const m = S.sprite('elephant_trumpet').meta, m2 = S.sprite('elephant_walk').meta;
-    if (m && m2) {
+    const m = S.sprite('elephant_trumpet').meta;
+    if (m) {
       const s = ele.h / 2.75, bounce = reveal && u < 6 ? Math.abs(Math.sin(u * 5)) * .05 * ele.h : run && t > REEL0 ? Math.abs(Math.sin(t * 9)) * .012 * ele.h : 0;
       glow(S, ele.x, floor + .2, ele.h * 1.25, [0, 0, 0], .55, { add: 0, rot: Math.PI / 2, sq: .14 });
-      if (trumpet > .02) S.draw('elephant_trumpet', clamp(trumpet * 7.4, 0, 7), ele.x, floor + bounce, s, { light: L }); else S.draw('elephant_walk', (run ? Math.sin(clock * 6) * .9 : Math.sin(clock * 1.3) * .8) + 12, ele.x, floor + bounce, s, { light: L });
+      S.draw('elephant_trumpet', Math.max(clamp(trumpet * 7.4, 0, 7), run ? .8 + Math.sin(clock * 6) * .5 : .7 + Math.sin(clock * 1.3) * .6), ele.x, floor + bounce, s, { light: L }); // its trunk sways while it waits
       if (trumpet > .8) { const nx = ele.x + s * 1.55, ny = floor + bounce + s * 2.75; for (let i = 0; i < 16; i++) { const r = makeRng(i * 7 + Math.floor(clock * 3 + i / 16) * 101), q = (clock * 3 + i / 16) % 1; sparkle(S, nx + q * r.range(1, 9), ny + q * r.range(-1, 6), r.range(.8, 2), r.chance(.5) ? GOLD : [1, .3, .3], 1 - q); } }
     }
     // the box
