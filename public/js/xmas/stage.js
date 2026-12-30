@@ -21,7 +21,7 @@ float fb(vec2 p){ return vn(p)*.5+vn(p*2.03+3.)*.26+vn(p*4.1+7.)*.14+vn(p*8.3+1.
 const LAYERS = ['a', 'l1', 'red', 'd', 'green', 'blue', 'gold', 'l2'];
 const SCENE_FS = PRE + `in vec2 uv; out vec4 o;
 uniform sampler2D ta, t1, tr, td, tg, tb, ty, t2; uniform vec4 view, crop; uniform float time, opacity, dirWipe, wipe;
-uniform vec3 ambC, l1C, l2C, c0, c1, c2, c3, flash; uniform vec4 levels; uniform vec3 levels2;
+uniform vec3 ambC, l1C, l2C, c0, c1, c2, c3, flash, white; uniform vec4 levels; uniform vec3 levels2;
 uniform float aurora, fog, outdoors, sparkle, chase, chaseAmt, moonR, starAmt; uniform vec2 moon; uniform vec4 fireAt;
 ` + NOISE + `
 vec3 sky(vec2 p){
@@ -57,7 +57,7 @@ void main(){
   vec2 q = (p-crop.xy)/(crop.zw-crop.xy); q.y=1.-q.y;
   vec4 A = texture(ta,q); float d=texture(td,q).r;
   vec3 amb = A.rgb*A.rgb*A.rgb*levels.x;
-  float l1=texture(t1,q).r, l2=texture(t2,q).r; vec4 s = vec4(texture(tr,q).r,texture(tg,q).r,texture(tb,q).r,texture(ty,q).r);
+  float l1r=texture(t1,q).r, l1=l1r, l2=texture(t2,q).r; vec4 s = vec4(texture(tr,q).r,texture(tg,q).r,texture(tb,q).r,texture(ty,q).r);
   l1*=l1*l1; l2*=l2*l2; s*=s*s;
   // bulbs shimmer a little on their own, and can chase along the wall
   float n = vn(p*2.6+vec2(0.,time*1.4));
@@ -65,7 +65,12 @@ void main(){
   if (chaseAmt>0.) k = mix(k, .10+1.7*pow(.5+.5*cos(vec4(0.,1.57,3.14,4.71)+p.x*.16-p.y*.08-chase), vec4(2.)), chaseAmt);
   k *= 1.-sparkle*.75*smoothstep(.42,.62,n)*smoothstep(vec4(.30),vec4(.75),s); // only the bulbs, not what they light
   s *= k;
-  vec3 col = amb*ambC + l1*l1C*levels.y + l2*l2C*levels.z + (s.x*c0+s.y*c1+s.z*c2+s.w*c3)*levels.w;
+  // the rooms behind the windows: firelight and candles, each house in its own time
+  if (white.x>0.) l1 *= mix(1., .80+.42*vn(p*.22+vec2(time*.55,time*.23)), smoothstep(.45,.6,l1r));
+  // lamplight shows the colour of the wall or door it falls on (white.x = 0: not known for this scene)
+  vec3 tone = vec3(1.);
+  if (white.x>0.){ vec3 c = amb/white; float y = dot(c,vec3(.25,.6,.15)); tone = mix(vec3(1.), clamp(c/max(y,1e-4),0.,2.5), .85*smoothstep(.004,.03,y)*(1.-smoothstep(.45,.75,l1r))); }
+  vec3 col = amb*ambC + l1*l1C*tone*levels.y + l2*l2C*tone*levels.z + (s.x*c0+s.y*c1+s.z*c2+s.w*c3)*levels.w;
   col += amb*flash;
   if (outdoors>.5){
     // glittering snow
@@ -333,7 +338,7 @@ export class Stage {
     gl.uniform4fv(u.view, view); gl.uniform4fv(u.crop, sc.crop); gl.uniform1f(u.time, time); gl.uniform1f(u.opacity, 1); gl.uniform1f(u.wipe, wipe); gl.uniform1f(u.dirWipe, dir);
     gl.uniform3fv(u.ambC, lit.amb); gl.uniform3fv(u.l1C, lit.l1); gl.uniform3fv(u.l2C, lit.l2);
     [0, 1, 2, 3].forEach((i) => gl.uniform3fv(u[`c${i}`], mul(L[i], on[i] * env.strings)));
-    gl.uniform4f(u.levels, 1, 1, 1, 1); gl.uniform3fv(u.flash, env.flash);
+    gl.uniform4f(u.levels, 1, 1, 1, 1); gl.uniform3fv(u.flash, env.flash); gl.uniform3fv(u.white, sc.levels.white || [0, 0, 0]);
     gl.uniform1f(u.aurora, env.aurora); gl.uniform1f(u.fog, env.fog); gl.uniform1f(u.outdoors, id === 'room' ? 0 : 1); gl.uniform1f(u.sparkle, env.sparkle);
     gl.uniform1f(u.chase, env.chase); gl.uniform1f(u.chaseAmt, env.chaseAmt); gl.uniform2fv(u.moon, env.moon); gl.uniform1f(u.moonR, env.moonR); gl.uniform1f(u.starAmt, 1 - env.fog * .75);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

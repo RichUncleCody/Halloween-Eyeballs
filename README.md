@@ -297,7 +297,7 @@ server/christmas.js  the Christmas show (extends director.js)
 server/elephant.js   the White Elephant list and draw
 public/js/xmas/*.js  the Christmas screens: WebGL stage, fire, events, name draw
 public/art/          the rendered artwork
-art/*.py             the Blender scripts that make it
+art/*.py             the scripts that make it
 ```
 
 - The **server** sends small timestamped commands ("eye L: dart to (3, -0.5, 5) at 12:00:01.350", "special `bats` with seed 812 starts at 12:00:04"). Commands are scheduled about 350 ms ahead.
@@ -314,7 +314,9 @@ art/*.py             the Blender scripts that make it
 
 ### Christmas artwork
 
-Everything was modelled in code and rendered with Blender's Cycles, so there is nothing to license. Each scene is one panorama rendered in separate light groups (sky, windows, each colour of string light, fire), plus a depth map, and the browser mixes them live. To make changes, `pip install bpy numpy pillow openexr` and run the scripts in [`art/`](art): `village.py` and `livingroom.py` write a multi-layer EXR that `pack.py` turns into the files in `public/art`, and `characters.py` renders the sprites.
+Everything was modelled in code and rendered with Blender's Cycles. Each scene is one panorama rendered in separate light groups (sky, windows, each colour of string light, fire), plus a depth map, and the browser mixes them live. To make changes, `pip install bpy numpy pillow openexr` and run the scripts in [`art/`](art): `village.py` and `livingroom.py` write a multi-layer EXR that `pack.py` turns into the files in `public/art`, and `characters.py` renders the sprites.
+
+The village has one more step: its render was repainted to look like a photo with the open image model Z-Image Turbo and its tile ControlNet (both Apache 2.0), which keep every house and tree in place. `repaint.py guide` writes the picture to repaint and `repaint.py import` turns the result back into the layers above (needs `pip install opencv-python-headless`).
 
 Preview one event with `http://localhost:8080/wall?theme=christmas&offline=1&scene=village&fx=santa` (add `&t=6` to freeze it).
 
